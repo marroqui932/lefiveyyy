@@ -148,3 +148,11 @@
 .sf-zone-rank b{color:var(--text)}
 .sf-zone-note{font-size:11.5px;color:var(--text-faint)}
 @media (max-width:700px){.sf-prof-heat-body{flex-direction:column;align-items:stretch}.sf-zones{flex:none}}
+
+/* Lisibilité des petites notes (classement, liste sous la compo, profil...) : un peu plus grandes,
+   texte foncé sur les couleurs claires (orange, jaune, vert, cyan), blanc gardé sur rouge, bleu et gris. */
+.rating{min-width:34px;height:22px;font-size:14px;padding:0 6px;text-shadow:none}
+.rating.avg{min-width:42px}
+.rating.r-6,.rating.r-65,.rating.r-7,.rating.r-8{color:#0b1220}
+.rating.sf-rt{color:#fff}
+.rating.r-6.sf-rt,.rating.r-65.sf-rt,.rating.r-7.sf-rt,.rating.r-8.sf-rt{color:#0b1220}
