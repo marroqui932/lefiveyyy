@@ -159,8 +159,8 @@ function aiReliabilityNote(ai){
 }
 
 /* ---------- onglet Stats : comparaison d'équipes + tableau des joueurs + heatmaps ---------- */
-let fiveStatsSort='rating';
-function setFiveStatsSort(k){ fiveStatsSort=k; render(); }
+let fiveStatsSort='rating', fiveStatsRev=false;
+function setFiveStatsSort(k){ if(fiveStatsSort===k) fiveStatsRev=!fiveStatsRev; else { fiveStatsSort=k; fiveStatsRev=false; } render(); }
 function fiveStatsTabHTML(fiveId){
   const ai=aiStatsForFive(fiveId), r=matchRatings(fiveId)||{}, parts=playersInFive(fiveId).filter(p=>p.teamId);
   const sc=fiveScore(fiveId);
@@ -187,10 +187,11 @@ function fiveStatsTabHTML(fiveId){
   const rows=parts.map(p=>{ const st=playerStatsForFive(p.playerId,fiveId), s=aiPlayerStats(fiveId,p.playerId)||{};
     const tried=(s.passesOk||0)+(s.passesLost||0);
     return {p, v:Object.assign({}, s, {rating:r[p.playerId]? r[p.playerId].rating : null, goals:st.goals, assists:st.assists, acc:tried? Math.round(100*s.passesOk/tried):null})}; });
-  rows.sort((a,b)=>(b.v[fiveStatsSort]??-1)-(a.v[fiveStatsSort]??-1));
+  rows.sort((a,b)=>{ const x=a.v[fiveStatsSort]??null, y=b.v[fiveStatsSort]??null;
+    if(x===y) return 0; if(x===null) return 1; if(y===null) return -1; return fiveStatsRev? x-y : y-x; });
   const motm=manOfTheMatch(fiveId);
   const table=`<div class="league-wrap"><table class="league sf-table"><thead><tr><th class="l-player">Joueur</th>${cols.map(c=>
-      `<th class="${fiveStatsSort===c.k?'sorted':''}" onclick="setFiveStatsSort('${c.k}')">${c.l}</th>`).join('')}</tr></thead><tbody>
+      `<th class="${fiveStatsSort===c.k?'sorted':''}" onclick="setFiveStatsSort('${c.k}')">${c.l}${fiveStatsSort===c.k? `<i>${fiveStatsRev?'▲':'▼'}</i>` : ''}</th>`).join('')}</tr></thead><tbody>
     ${rows.map(({p,v})=>`<tr onclick="openPlayerMatchSheet('${fiveId}','${p.playerId}')" style="cursor:pointer"><td class="l-player"><span class="sb-dot ${p.teamId.toLowerCase()}"></span>${esc(playerName(p.player))}${motm.includes(p.playerId)? ' '+motmBadge():''}</td>
       ${cols.map(c=>`<td>${c.k==='rating'? ratingPill(v.rating) : v[c.k]===null||v[c.k]===undefined? '–' : c.k==='acc'? v[c.k]+' %' : c.d!==undefined? fmtDec(v[c.k],c.d) : v[c.k]}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>`;

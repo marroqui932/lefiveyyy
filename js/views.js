@@ -606,8 +606,8 @@ const LEAGUE_COLS=[
   {k:'avgRating', l:'Note', t:'Note moyenne sur 10 (façon Sofascore)', f:v=>ratingPill(v,'avg',2)},
   {k:'motm',    l:'HdM',    t:'Homme du match'}
 ];
-let leagueSort='ga';
-function setLeagueSort(k){ leagueSort=k; render(); }
+let leagueSort='ga', leagueRev=false;
+function setLeagueSort(k){ if(leagueSort===k) leagueRev=!leagueRev; else { leagueSort=k; leagueRev=false; } render(); }
 function viewRankings(){
   const col=LEAGUE_COLS.find(c=>c.k===leagueSort)||LEAGUE_COLS[7];
   const rows=STATE.players.filter(p=>playerFullStats(p.id).matches>0).map(p=>{
@@ -615,17 +615,20 @@ function viewRankings(){
     const rs=playerRatingSummary(p.id);
     return {player:p, fm, v:Object.assign({}, fs, {pm:fm.avgPlusMinus, avgRating:rs.avg, motm:rs.motm})};
   });
-  const val=r=>{ const v=r.v[col.k]; return v===null||v===undefined? -Infinity : v; };
-  rows.sort((a,b)=> col.asc? val(a)-val(b) : val(b)-val(a) || b.v.ga-a.v.ga || a.player.name.localeCompare(b.player.name,'fr'));
+  const asc=!!col.asc!==leagueRev;   /* 2e clic sur la même colonne : ordre inversé */
+  const val=r=>{ const v=r.v[col.k]; return v===null||v===undefined? null : v; };
+  rows.sort((a,b)=>{ const x=val(a), y=val(b);
+    if(x!==y){ if(x===null) return 1; if(y===null) return -1; return asc? x-y : y-x; }   /* sans valeur : toujours en bas */
+    return b.v.ga-a.v.ga || a.player.name.localeCompare(b.player.name,'fr'); });
   let rank=0, prev;
-  rows.forEach((r,i)=>{ const v=Math.round(val(r)*100)/100; if(i===0||v!==prev){ rank=i+1; prev=v; } r.rank=rank; });
+  rows.forEach((r,i)=>{ const v=val(r)===null? null : Math.round(val(r)*100)/100; if(i===0||v!==prev){ rank=i+1; prev=v; } r.rank=rank; });
   const medal=r=> r===1?'g':r===2?'s':r===3?'b':'';
   return `
-  ${pageHeader('Classement','Clique sur une colonne pour trier · les ex-aequo ont le même rang')}
+  ${pageHeader('Classement','Clique sur une colonne pour trier, reclique pour inverser · les ex-aequo ont le même rang')}
   <div class="league-wrap">
     <table class="league">
       <thead><tr><th class="l-rank">#</th><th class="l-player">Joueur</th>
-        ${LEAGUE_COLS.map(c=>`<th class="${c.k===col.k?'sorted':''}${c.main?' main':''}" title="${c.t}" onclick="setLeagueSort('${c.k}')">${c.l}${c.k===col.k? `<i>${col.asc?'▲':'▼'}</i>` : ''}</th>`).join('')}
+        ${LEAGUE_COLS.map(c=>`<th class="${c.k===col.k?'sorted':''}${c.main?' main':''}" title="${c.t}" onclick="setLeagueSort('${c.k}')">${c.l}${c.k===col.k? `<i>${asc?'▲':'▼'}</i>` : ''}</th>`).join('')}
         <th class="l-form">Forme</th></tr></thead>
       <tbody>${rows.map(r=>`<tr class="${r.rank===1?'top':''}" onclick="navigate('player/${r.player.id}')">
         <td class="l-rank"><span class="rank-medal ${medal(r.rank)}">${r.rank}</span></td>
