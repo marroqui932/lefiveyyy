@@ -615,13 +615,14 @@ function viewRankings(){
     const rs=playerRatingSummary(p.id);
     return {player:p, fm, v:Object.assign({}, fs, {pm:fm.avgPlusMinus, avgRating:rs.avg, motm:rs.motm})};
   });
-  const asc=!!col.asc!==leagueRev;   /* 2e clic sur la même colonne : ordre inversé */
+  const asc=!!col.asc!==leagueRev;   /* 2e clic sur la même colonne : ordre inversé (pour la flèche) */
   const val=r=>{ const v=r.v[col.k]; return v===null||v===undefined? null : v; };
   rows.sort((a,b)=>{ const x=val(a), y=val(b);
-    if(x!==y){ if(x===null) return 1; if(y===null) return -1; return asc? x-y : y-x; }   /* sans valeur : toujours en bas */
+    if(x!==y){ if(x===null) return 1; if(y===null) return -1; return col.asc? x-y : y-x; }   /* sans valeur : toujours en bas */
     return b.v.ga-a.v.ga || a.player.name.localeCompare(b.player.name,'fr'); });
-  let rank=0, prev;
+  let rank=0, prev;   /* le rang reste le vrai rang (meilleur = 1), même quand l'affichage est inversé */
   rows.forEach((r,i)=>{ const v=val(r)===null? null : Math.round(val(r)*100)/100; if(i===0||v!==prev){ rank=i+1; prev=v; } r.rank=rank; });
+  if(leagueRev){ const known=rows.filter(r=>val(r)!==null).reverse(); rows.splice(0, rows.length, ...known, ...rows.filter(r=>val(r)===null)); }
   const medal=r=> r===1?'g':r===2?'s':r===3?'b':'';
   return `
   ${pageHeader('Classement','Clique sur une colonne pour trier, reclique pour inverser · les ex-aequo ont le même rang')}
