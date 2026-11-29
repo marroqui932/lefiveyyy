@@ -368,5 +368,13 @@ function compareRatingsSectionHTML(a,b){
   ${A.heat||B.heat? `<div class="grid grid-2" style="margin-top:12px;">
     <div class="sf-heat-card"><div class="sf-heat-h"><span class="sb-dot a"></span>Heatmap de ${esc(a.name)}</div>${A.heat? heatmapSVG(A.heat) : '<div class="page-sub">Pas de five analysé</div>'}</div>
     <div class="sf-heat-card"><div class="sf-heat-h"><span class="sb-dot b"></span>Heatmap de ${esc(b.name)}</div>${B.heat? heatmapSVG(B.heat) : '<div class="page-sub">Pas de five analysé</div>'}</div>
-  </div><div class="hint">Heatmaps : chaque joueur attaque vers la droite →</div>` : ''}`;
+  </div>${A.zones||B.zones? `<div class="card" style="margin-top:12px;"><div class="card-title">Temps passé par zone <small class="page-sub">tiers de 10 m · rang parmi les joueurs analysés</small></div>
+    ${[['att','Attaque'],['mid','Milieu'],['def','Défense']].map(([k,l])=>compareBar(`${l} <small class="page-sub">(${zoneRankTxt(a.id,k)} · ${zoneRankTxt(b.id,k)})</small>`, A.zones? A.zones[k]:0, B.zones? B.zones[k]:0, 0, ' %')).join('')}</div>` : ''}
+  <div class="hint">Heatmaps : chaque joueur attaque vers la droite →</div>` : ''}`;
+}
+function zoneRankTxt(playerId,k){
+  const z=playerAiAggregate(playerId).zones; if(!z) return '–';
+  const all=STATE.players.map(p=>playerAiAggregate(p.id).zones).filter(Boolean);
+  const r=1+all.filter(x=>x[k]>z[k]+1e-9).length;
+  return (r===1? '1er' : r+'e')+'/'+all.length;
 }
