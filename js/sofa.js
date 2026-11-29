@@ -220,7 +220,20 @@ function profileHeatHTML(playerId){
   const A=playerAiAggregate(playerId);
   if(!A.heat) return '';
   const sub= A.heatN>1? `${A.heatN} fives analysés combinés${A.heatMin? ` · ${Math.round(A.heatMin)} min de jeu`:''}` : `1 five analysé${A.heatMin? ` · ${Math.round(A.heatMin)} min de jeu`:''}`;
-  return `<div class="sf-heat-card sf-prof-heat"><div class="sf-heat-h">Heatmap <small>${sub} · attaque vers la droite →</small></div>${heatmapSVG(A.heat)}</div>`;
+  return `<div class="sf-heat-card sf-prof-heat"><div class="sf-heat-h">Heatmap <small>${sub} · attaque vers la droite →</small></div>
+    <div class="sf-prof-heat-body"><div class="sf-prof-heat-map">${heatmapSVG(A.heat)}</div>${zonesHTML(playerId)}</div></div>`;
+}
+/* Part du temps dans chaque tiers du terrain + rang parmi les joueurs qui ont des stats vidéo */
+function zonesHTML(playerId){
+  const A=playerAiAggregate(playerId); if(!A.zones) return '';
+  const all=STATE.players.map(p=>({id:p.id, z:playerAiAggregate(p.id).zones})).filter(x=>x.z);
+  const rank=k=>1+all.filter(x=>x.z[k]>A.zones[k]+1e-9).length;
+  const rows=[['att','Attaque','le plus offensif'],['mid','Milieu','le plus au milieu'],['def','Défense','le plus défensif']];
+  return `<div class="sf-zones">${rows.map(([k,l,what])=>{ const v=A.zones[k], r=rank(k);
+    return `<div class="sf-zone"><div class="sf-zone-top"><span>${l}</span><b class="num">${Math.round(v)} %</b></div>
+      <div class="sf-zone-bar"><i class="z-${k}" style="width:${Math.min(100,v)}%"></i></div>
+      <div class="sf-zone-rank">${r===1? '<b>1er</b>' : `<b>${r}e</b>`} ${what} sur ${all.length}</div></div>`; }).join('')}
+    <div class="sf-zone-note">Tiers de 10 m, temps réellement passé (${A.heatN>1? 'tous ses fives analysés' : 'five analysé'}).</div></div>`;
 }
 
 /* ---------- admin : import des stats de l'analyse vidéo ---------- */
@@ -306,12 +319,12 @@ function playerAiAggregate(playerId){
   return cached('aiagg:'+playerId,()=>{
     const games=fivesSorted().map(f=>({f, s:aiPlayerStats(f.id,playerId)})).filter(x=>x.s);
     const n=games.length, sum=k=>games.reduce((a,x)=>a+(x.s[k]||0),0);
-    let heat=null, heatMin=0;
+    let heat=null, heatMin=0, zoneSrc=null;
     const withSec=games.filter(x=>x.s.heatSeconds&&x.s.heatSeconds.length);
     if(withSec.length && withSec.length===games.filter(x=>x.s.heatmap&&x.s.heatmap.length).length){
       const tot=withSec[0].s.heatSeconds.map(r=>r.map(()=>0));
       withSec.forEach(({s})=>s.heatSeconds.forEach((r,y)=>r.forEach((v,x)=>{ tot[y][x]+=v; heatMin+=v/60; })));
-      heat=scaleHeatSeconds(tot);
+      heat=scaleHeatSeconds(tot); zoneSrc=tot;
     } else {   // anciens imports sans les secondes : chaque five compte pareil
       games.forEach(({s})=>{ if(!s.heatmap||!s.heatmap.length) return;
         if(!heat) heat=s.heatmap.map(r=>r.map(()=>0));
@@ -319,7 +332,15 @@ function playerAiAggregate(playerId){
       if(heat){ const mx=Math.max(1,...heat.flat()); heat=heat.map(r=>r.map(v=>Math.round(100*v/mx))); }
     }
     const tried=sum('passesOk')+sum('passesLost'), duels=sum('duelsWon')+sum('duelsLost');
-    return {n, heat, heatMin, heatN:games.filter(x=>x.s.heatmap&&x.s.heatmap.length).length, km:n? sum('distanceKm')/n : 0, touches:n? sum('touches')/n : 0,
+    if(!zoneSrc) zoneSrc=heat;
+    let zones=null;
+    if(zoneSrc){   // tiers du terrain, attaque vers la droite : 0-10 m défense, 10-20 m milieu, 20-30 m attaque
+      const W=zoneSrc[0].length, z=[0,0,0];
+      zoneSrc.forEach(r=>r.forEach((v,x)=>{ z[Math.min(2,Math.floor(3*x/W))]+=v; }));
+      const t=z[0]+z[1]+z[2];
+      if(t>0) zones={def:100*z[0]/t, mid:100*z[1]/t, att:100*z[2]/t};
+    }
+    return {n, heat, heatMin, zones, heatN:games.filter(x=>x.s.heatmap&&x.s.heatmap.length).length, km:n? sum('distanceKm')/n : 0, touches:n? sum('touches')/n : 0,
       passes:n? sum('passesOk')/n : 0, passPct:tried? 100*sum('passesOk')/tried : 0, recov:n? sum('interceptions')/n : 0,
       duelPct:duels? 100*sum('duelsWon')/duels : 0};
   });

@@ -509,7 +509,7 @@ function computedExport(){
       ratings:{average:rs.avg??null, ratedFives:(rs.games||[]).length, manOfTheMatchCount:rs.motm||0},
       videoStatsAverages: ag&&ag.n? {fivesAnalysed:ag.n, minutesOnPitch:Math.round(ag.heatMin||0), kmPerMatch:ag.km, touchesPerMatch:ag.touches,
         passesOkPerMatch:ag.passes, passSuccessPct:ag.passPct, interceptionsPerMatch:ag.recov, duelsWonPct:ag.duelPct,
-        combinedHeatmap:{grid:ag.heat, note:'16 x 30 cases de 1 m, attaque vers la droite, 0-100, pondérée par le temps de jeu'}} : null,
+        timeShareThirdsPct:ag.zones, combinedHeatmap:{grid:ag.heat, note:'16 x 30 cases de 1 m, attaque vers la droite, 0-100, pondérée par le temps de jeu'}} : null,
       perFive,
       rankings: safe(()=>playerCriteriaRankings()[p.id]),
       headToHead: safe(()=>headToHeadStats(p.id).map(h=>Object.assign({opponent:pname(h.opponentId)},h)),[]),
