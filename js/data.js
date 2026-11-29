@@ -67,11 +67,19 @@ const SponsorsRepo={
   save: async (x)=>{ const {error}=await sb.from('sponsors').upsert(sponsorToDb(x)); if(error) throw error; return x; },
   remove: async (id)=>{ const {error}=await sb.from('sponsors').delete().eq('id',id); if(error) throw error; }
 };
-/* Stats de l'analyse vidéo (table "ai_stats", créée par supabase/ai_stats.sql) : une ligne par five */
+/* Stats de l'analyse vidéo (table "ai_stats", créée par supabase/ai_stats.sql) : une ligne par five.
+   Vitesse max et sprints ne sont plus utilisés (pas assez fiables) : retirés à la lecture et à l'enregistrement. */
+const AI_DROPPED_FIELDS=['maxSpeedKmh','maxSpeedMinute','sprints'];
+function cleanAiData(d){
+  const c=Object.assign({}, d);
+  if(Array.isArray(c.players)) c.players=c.players.map(p=>{ const q=Object.assign({},p); AI_DROPPED_FIELDS.forEach(k=>delete q[k]); return q; });
+  if(c.reliability) c.reliability=Object.fromEntries(Object.entries(c.reliability).filter(([k])=>!/sprint|vitesse/i.test(k)));
+  return c;
+}
 const AiStatsRepo={
   all: async ()=>{ const {data,error}=await sb.from('ai_stats').select('*'); if(error) throw error;
-    const out={}; data.forEach(r=>{ out[r.five_id]=Object.assign({}, r.data, {updatedAt:r.updated_at}); }); return out; },
-  save: async (fiveId,data)=>{ const clean=Object.assign({},data); delete clean.updatedAt;
+    const out={}; data.forEach(r=>{ out[r.five_id]=Object.assign(cleanAiData(r.data), {updatedAt:r.updated_at}); }); return out; },
+  save: async (fiveId,data)=>{ const clean=cleanAiData(data); delete clean.updatedAt;
     const {error}=await sb.from('ai_stats').upsert({five_id:fiveId, data:clean, updated_at:new Date().toISOString()}); if(error) throw error; },
   remove: async (fiveId)=>{ const {error}=await sb.from('ai_stats').delete().eq('five_id',fiveId); if(error) throw error; }
 };

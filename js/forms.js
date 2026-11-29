@@ -477,6 +477,62 @@ function playVideo(goalId){
 }
 
 /* ---------- Export / Import ---------- */
+/* Tout ce que le site calcule, joueur par joueur et five par five (notes, homme du match, stats vidéo,
+   classements, records...), pour pouvoir analyser un profil ailleurs. Ignoré à l'import (recalculé). */
+function computedExport(){
+  const safe=(fn,fb=null)=>{ try{ return fn(); }catch(e){ console.warn('export calculé :',e); return fb; } };
+  const pname=id=>{ const p=getPlayer(id); return p? p.name : id; };
+  const fref=f=>f? {fiveId:f.id, number:fiveNumber(f.id), date:f.date} : null;
+  const fives=fivesSorted().filter(f=>!isFutureFive(f)).map(f=>{
+    const sc=fiveScore(f.id), r=safe(()=>matchRatings(f.id));
+    return {fiveId:f.id, number:fiveNumber(f.id), title:fiveTitle(f.id), date:f.date, score:{A:sc.a, B:sc.b},
+      teams:{A:participationsForFive(f.id).filter(p=>p.teamId==='A').map(p=>pname(p.playerId)), B:participationsForFive(f.id).filter(p=>p.teamId==='B').map(p=>pname(p.playerId))},
+      goals:fiveGoalsWithScore(f.id).map(g=>({minute:g.minute??null, team:(t=>t&&g.isOwnGoal? (t==='A'?'B':'A') : t)(g.scorerId? teamOfPlayerInFive(f.id,g.scorerId):null), score:g.after||null, scorer:g.scorerId? pname(g.scorerId):null, assister:g.assisterId? pname(g.assisterId):null, ownGoal:!!g.isOwnGoal})),
+      hasVideoStats:!!aiStatsForFive(f.id),
+      ratings: r? Object.entries(r).map(([id,x])=>({playerId:id, name:pname(id), team:x.teamId, rating:x.rating, breakdown:x.parts})) : null,
+      manOfTheMatch: r? manOfTheMatch(f.id).map(pname) : [],
+      teamAvgRating: r? {A:teamAvgRating(f.id,'A'), B:teamAvgRating(f.id,'B')} : null};
+  });
+  const players=STATE.players.map(p=>{
+    const fs=safe(()=>playerFullStats(p.id),{}), rs=safe(()=>playerRatingSummary(p.id),{games:[]}), ag=safe(()=>playerAiAggregate(p.id));
+    const career=Object.assign({}, fs);
+    ['bestFiveGoalsFive','bestFiveAssistsFive','bestFiveGAFive'].forEach(k=>{ if(career[k]) career[k]=career[k].map(fref); });
+    delete career.perFive;
+    const perFive=(fs.perFive||[]).map(x=>{
+      const rt=(rs.games||[]).find(g=>g.five.id===x.five.id), r=safe(()=>matchRatings(x.five.id));
+      return Object.assign(fref(x.five), {team:teamOfPlayerInFive(x.five.id,p.id), result:x.result, goals:x.goals, assists:x.assists, ownGoals:x.ownGoals,
+        rating: rt? rt.rating : null, ratingBreakdown: r&&r[p.id]? r[p.id].parts : null, manOfTheMatch: rt? rt.motm : false,
+        videoStats: aiPlayerStats(x.five.id,p.id)||null});
+    });
+    const profile=Object.assign({}, p); Object.keys(profile).forEach(k=>{ if(typeof profile[k]==='string' && profile[k].startsWith('data:')) delete profile[k]; });
+    return {playerId:p.id, name:p.name, profile, career,
+      ratings:{average:rs.avg??null, ratedFives:(rs.games||[]).length, manOfTheMatchCount:rs.motm||0},
+      videoStatsAverages: ag&&ag.n? {fivesAnalysed:ag.n, minutesOnPitch:Math.round(ag.heatMin||0), kmPerMatch:ag.km, touchesPerMatch:ag.touches,
+        passesOkPerMatch:ag.passes, passSuccessPct:ag.passPct, interceptionsPerMatch:ag.recov, duelsWonPct:ag.duelPct,
+        combinedHeatmap:{grid:ag.heat, note:'16 x 30 cases de 1 m, attaque vers la droite, 0-100, pondérée par le temps de jeu'}} : null,
+      perFive,
+      rankings: safe(()=>playerCriteriaRankings()[p.id]),
+      headToHead: safe(()=>headToHeadStats(p.id).map(h=>Object.assign({opponent:pname(h.opponentId)},h)),[]),
+      assistsReceivedFrom: safe(()=>assistsBreakdownForScorer(p.id)),
+      nemesisAndFavoriteTarget: safe(()=>nemesisAndFavoriteTarget(p.id))};
+  });
+  return {
+    note:'Données calculées par le site au moment de l’export. Notes /10 : seulement pour les fives analysés en vidéo.',
+    ratingFormula:'base 6,5 ; résultat ±0,25 ; buts +0,45, passes D +0,30 (max +2,4), csc -0,40 ; part vidéo (z-scores du match par 60 min : touches .2, passes réussies .25, précision .1, récupérations .2, duels .1, distance .15) x0,9 bornée à ±1,2 ; gardien +0,3 - 0,05 par but encaissé ; note bornée 3-10',
+    fives, players,
+    duos: compactRefs(safe(()=>duosData())), records: compactRefs(safe(()=>computeRecords()))};
+}
+/* Remplace les joueurs et fives complets (avec photos) par une simple référence, pour garder l'export léger */
+function compactRefs(x){
+  return JSON.parse(JSON.stringify(x,(k,v)=>{
+    if(v && typeof v==='object' && !Array.isArray(v)){
+      if(v.id && STATE.players.some(p=>p.id===v.id) && 'name' in v) return {playerId:v.id, name:v.name};
+      if(v.id && STATE.fives.some(f=>f.id===v.id)) return {fiveId:v.id, number:fiveNumber(v.id), date:v.date};
+    }
+    if(typeof v==='string' && v.startsWith('data:')) return undefined;
+    return v;
+  }));
+}
 async function exportData(){
   toast('Préparation de l\'export...','');
   const payload={
@@ -486,7 +542,8 @@ async function exportData(){
     fives:STATE.fives,
     participations:STATE.participations,
     goals:STATE.goals,
-    aiStats:STATE.aiStats
+    aiStats:STATE.aiStats,
+    computed:computedExport()
   };
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);

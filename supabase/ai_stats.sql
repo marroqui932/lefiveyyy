@@ -1,5 +1,5 @@
 -- Stats issues de l'analyse vidéo (IA) : une ligne par five (à lancer une fois dans Supabase : SQL Editor > New query > Run).
--- Contenu : possession, et pour chaque joueur distance, vitesse max, sprints, touches, passes, récupérations, duels, heatmap.
+-- Contenu : possession, et pour chaque joueur distance, touches, passes, récupérations, duels, heatmap.
 -- Buts et passes décisives restent ceux saisis à la main (table goals).
 -- Lecture ouverte à tous les visiteurs ; ajout, modification et suppression réservés au compte admin connecté.
 create table if not exists public.ai_stats (
