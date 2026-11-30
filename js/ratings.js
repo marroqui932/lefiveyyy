@@ -163,8 +163,9 @@ function playersInForm(){
    de marquer ou d'encaisser (passes, conduites, défense), selon son contexte ; positif ou négatif ; même calcul
    pour tous (sauf gardiens) ; le résultat de l'équipe ne compte pas ; « erreur menant à un but » pénalisée.
    Tout est d'abord mesuré dans UNE seule unité, la « part de victoire » (1 = une victoire, 0,5 = un nul) :
-   - buts : ce que le but ajoute à la probabilité de gagner (modèle mesuré sur nos fives : rythme de buts,
-     score, minutes restantes). Égaliser à la fin d'un match serré vaut beaucoup, le 12e but à 11-5 presque rien.
+   - buts : moitié ce que le but ajoute à la probabilité de gagner (modèle mesuré sur nos fives : rythme de buts,
+     score, minutes restantes), moitié une valeur fixe (la moyenne de tous nos buts, comme Sofascore qui ne regarde
+     pas le score). Égaliser à la fin d'un match serré vaut beaucoup plus, mais un but à 11-5 compte quand même.
      Passe décisive : 40 % de la valeur du but (le buteur garde 60 %) ; CSC : la valeur donnée à l'adversaire, en négatif ;
    - actions vidéo (action_values.py) : variation des chances de marquer/encaisser, mesurée sur nos matchs selon
      l'endroit du terrain, ajustée à la possession adverse ; corrigée du ballon non vu, ramenée au match entier,
@@ -172,13 +173,14 @@ function playersInForm(){
    - repli sur buts encaissés et erreurs menant à un but (la moitié de la valeur d'un but, à ce même prix) ;
    - gardiens : pas de partie « actions » (relances faussées) ; +0,3 puis -0,05 par but encaissé.
    Étalonnage : note = 6,5 + K x (total), avec K choisi pour que l'écart-type de toutes nos notes soit celui
-   mesuré chez Sofascore (0,54, étude Journal of Sports Sciences 2025). K est recalculé à chaque nouveau five.
+   choisi à 1,2 : environ le double de Sofascore (0,54, étude 2025), parce qu’au five chaque joueur pèse bien plus
+   sur le match qu’au foot à 11 (choix de la ligue). K est recalculé à chaque nouveau five.
    Anciens fichiers (sans valeur des actions) : passe réussie +0,025, perdue -0,035, récupération +0,035,
    duel gagné +0,02, perdu -0,02, km +0,25 (en points, centrés sur le match), convertis dans la même unité.
    Seuls les fives qui ont des stats vidéo (IA) sont notés. Calculée à chaque affichage.
    ============================================================ */
 const RATING_BASE=6.5;
-const RATING_SD=.54;            // écart-type des notes Sofascore (étude 2025)
+const RATING_SD=1.2;            // écart-type visé des notes (Sofascore : 0,54 ; élargi pour le five)
 const RATING_SHRINK_N=20;       // prudence : avec n actions, on garde n/(n+20) de la valeur mesurée
 const RATING_ASSIST_SHARE=.4;   // part du but attribuée au passeur
 const RATING_ACTIONS={passesOk:.025, passesLost:-.035, interceptions:.035, duelsWon:.02, duelsLost:-.02, distanceKm:.25};
@@ -206,14 +208,28 @@ function winShare(d,r){
   for(let x=0;x<=N;x++) for(let y=0;y<=N;y++){ const f=d+x-y, q=p[x]*p[y]; if(f>0) win+=q; else if(f===0) draw+=q; }
   return win+.5*draw;
 }
-/* Valeur de chaque but (part de victoire ajoutée) et crédit par joueur */
+/* Part de victoire ajoutée par chaque but d'un five (dans l'ordre) */
+function goalWPAList(fiveId){
+  return cached('gwpa:'+fiveId,()=>{
+    const R=fiveLengthMin(fiveId);
+    return fiveGoalsWithScore(fiveId).filter(g=>g.team).map(g=>{
+      const mine= g.team==='A'? g.before.a : g.before.b, theirs= g.team==='A'? g.before.b : g.before.a, r=Math.max(0,R-(g.minute||0));
+      return {g, wpa:winShare(mine-theirs+1,r)-winShare(mine-theirs,r)}; });
+  });
+}
+/* Valeur fixe d'un but (comme Sofascore) : la moyenne de tous les buts de tous nos fives notés */
+function goalFixedValue(){
+  return cached('gfix',()=>{ const all=[]; fivesSorted().filter(f=>ratedFive(f.id)).forEach(f=>goalWPAList(f.id).forEach(x=>all.push(x.wpa)));
+    return all.length? all.reduce((a,b)=>a+b,0)/all.length : .1; });
+}
+const RATING_GOAL_CONTEXT=.5;   // moitié selon ce que le but change au match, moitié valeur fixe (comme Sofascore)
+/* Valeur de chaque but (part de victoire) et crédit par joueur */
 function goalWinValues(fiveId){
   return cached('gwv:'+fiveId,()=>{
-    const R=fiveLengthMin(fiveId), v={}, per=[];
+    const v={}, per=[], C=goalFixedValue();
     const add=(id,x)=>{ if(id) v[id]=(v[id]||0)+x; };
-    fiveGoalsWithScore(fiveId).forEach(g=>{ if(!g.team) return;
-      const mine= g.team==='A'? g.before.a : g.before.b, theirs= g.team==='A'? g.before.b : g.before.a, r=Math.max(0,R-(g.minute||0));
-      const w=winShare(mine-theirs+1,r)-winShare(mine-theirs,r); per.push(w);
+    goalWPAList(fiveId).forEach(({g,wpa})=>{
+      const w=RATING_GOAL_CONTEXT*wpa+(1-RATING_GOAL_CONTEXT)*C; per.push(w);
       if(g.isOwnGoal) add(g.scorerId,-w);
       else if(g.assisterId){ add(g.scorerId,(1-RATING_ASSIST_SHARE)*w); add(g.assisterId,RATING_ASSIST_SHARE*w); }
       else add(g.scorerId,w); });
