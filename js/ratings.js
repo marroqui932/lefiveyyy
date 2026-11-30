@@ -160,8 +160,10 @@ function playersInForm(){
 /* ============================================================
    NOTE DU MATCH SUR 10 (inspirée de Sofascore) ET HOMME DU MATCH
    Chaque joueur part de 6,5 et chaque action fait monter ou descendre la note (3,0 à 10,0).
-   - buts +0,45, passes décisives +0,30, avec un rendement décroissant (2,4 x tanh(brut/2,4)) :
-     chaque but compte toujours, mais le 6e rapporte moins que le 1er ; CSC -0,40 ;
+   - buts +0,45, passes décisives +0,30, CSC -0,40, multipliés selon ce que le but change au match
+     (écart avant le but, vu de l'équipe qui en profite) : donne l'avantage x1,4, égalise x1,3,
+     +2 x1,0, revient à -1 x0,85, +3 x0,8, au-delà (ou réduit un gros retard) x0,6 ;
+     x1,2 en plus si le match est serré (écart de 1 ou moins) dans le dernier 20 % du match ;
    - résultat selon l'écart : ±(0,10 + 0,03 par but d'écart), au plus ±0,40 ;
    - actions vidéo, chacune avec sa valeur, comptées par rapport à la moyenne du MÊME match
      (ça neutralise les vidéos où le ballon est moins bien repéré) et ramenées au match entier :
@@ -174,6 +176,19 @@ function playersInForm(){
 const RATING_BASE=6.5;
 const RATING_ACTIONS={passesOk:.025, passesLost:-.035, interceptions:.035, duelsWon:.02, duelsLost:-.02, distanceKm:.25};
 const softCap=(v,c)=>c*Math.tanh(v/c);
+/* Poids d'un but selon l'écart AVANT le but, vu de l'équipe qui en profite */
+const goalImpactMult=d=> d<=-3? .6 : d===-2? .85 : d===-1? 1.3 : d===0? 1.4 : d===1? 1 : d===2? .8 : .6;
+function goalImpactPoints(fiveId){
+  return cached('gimpact:'+fiveId,()=>{
+    const gs=fiveGoalsWithScore(fiveId), last=Math.max(1,...gs.map(g=>g.minute||0)), v={};
+    const add=(id,x)=>{ if(id) v[id]=(v[id]||0)+x; };
+    gs.forEach(g=>{ if(!g.team) return;
+      const mine= g.team==='A'? g.before.a : g.before.b, theirs= g.team==='A'? g.before.b : g.before.a, d=mine-theirs;
+      let m=goalImpactMult(d); if(Math.abs(d)<=1 && (g.minute||0)>=.8*last) m*=1.2;
+      if(g.isOwnGoal) add(g.scorerId,-.4*m); else { add(g.scorerId,.45*m); add(g.assisterId,.3*m); } });
+    return v;
+  });
+}
 function aiStatsForFive(fiveId){ return (STATE.aiStats||{})[fiveId] || null; }
 function aiPlayerStats(fiveId,playerId){
   const s=aiStatsForFive(fiveId);
@@ -195,10 +210,9 @@ function matchRatings(fiveId){
     Object.keys(RATING_ACTIONS).forEach(k=>{ mu[k]=ids.length? ids.reduce((a,id)=>a+x[id][k],0)/ids.length : 0; });
     const out={};
     parts.forEach(p=>{
-      const st=playerStatsForFive(p.playerId,fiveId);
       const mine= p.teamId==='A'? sc.a : sc.b, theirs= p.teamId==='A'? sc.b : sc.a, gd=mine-theirs;
       const result= gd===0? 0 : Math.sign(gd)*Math.min(.4, .1+.03*Math.abs(gd));
-      const ga=softCap(.45*st.goals+.3*st.assists, 2.4) - .4*st.ownGoals;
+      const ga=goalImpactPoints(fiveId)[p.playerId]||0;
       let act=0;
       if(x[p.playerId] && ids.length>=4) Object.entries(RATING_ACTIONS).forEach(([k,w])=>{ act+=w*(x[p.playerId][k]-mu[k]); });
       const aiPart=softCap(act,1.5);
