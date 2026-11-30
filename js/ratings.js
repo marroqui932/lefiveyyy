@@ -160,18 +160,18 @@ function playersInForm(){
 /* ============================================================
    NOTE DU MATCH SUR 10 (inspirée de Sofascore) : VERSION SIMPLE, TOUTES LES STATS
    Chaque joueur part de 6,5 ; chaque stat fait monter ou descendre la note (bornée de 3 à 10).
-   - buts +0,55 chacun, passes décisives +0,35, contre son camp -0,15 ;
+   - buts +0,65 chacun, passes décisives +0,40, contre son camp -0,15 ;
    - stats vidéo, par rapport à la moyenne des joueurs du MÊME match (ça neutralise les vidéos où le ballon
      est moins bien vu) et ramenées au match entier (un joueur moins bien suivi n'est pas pénalisé) :
-     ballon touché +0,0028, passe réussie +0,014, passe perdue -0,014, récupération +0,021,
-     duel gagné +0,014, duel perdu -0,0105, km +0,175 ; ce total est limité à ±1,0 ;
+     ballon touché +0,0022, passe réussie +0,011, passe perdue -0,011, récupération +0,0165,
+     duel gagné +0,011, duel perdu -0,00825, km +0,1375 ; ce total est limité à ±0,8 ;
    - gardien (repéré par l'IA) : +0,3, puis -0,05 par but encaissé ;
    - pas de bonus ni de malus selon le résultat.
    Seuls les fives qui ont des stats vidéo (IA) sont notés. Calculée à chaque affichage.
    ============================================================ */
 const RATING_BASE=6.5;
-const RATING_GOAL=.55, RATING_ASSIST=.35, RATING_OWN_GOAL=-.15, RATING_AI_CAP=1.0;
-const RATING_ACTIONS={touches:.0028, passesOk:.014, passesLost:-.014, interceptions:.021, duelsWon:.014, duelsLost:-.0105, distanceKm:.175};
+const RATING_GOAL=.65, RATING_ASSIST=.4, RATING_OWN_GOAL=-.15, RATING_AI_CAP=.8;
+const RATING_ACTIONS={touches:.0022, passesOk:.011, passesLost:-.011, interceptions:.0165, duelsWon:.011, duelsLost:-.00825, distanceKm:.1375};
 function aiStatsForFive(fiveId){ return (STATE.aiStats||{})[fiveId] || null; }
 function aiPlayerStats(fiveId,playerId){
   const s=aiStatsForFive(fiveId);
