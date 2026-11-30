@@ -142,8 +142,8 @@ function openRatingInfo(){
   openModal(`<h2>La note du match<button class="modal-close" onclick="closeModal()" aria-label="Fermer">${ic('x')}</button></h2>
   <div class="sf-sheet-body" style="line-height:1.55">
   <p>Inspirée de la note <b>Sofascore</b> : chaque joueur part de <b>6,5</b> et chaque stat la fait monter ou descendre, entre 3,0 et 10,0. Le résultat de l'équipe ne compte pas.</p>
-  <ul><li><b>Buts</b> +0,45 chacun, <b>passes décisives</b> +0,30, <b>contre son camp</b> -0,40.</li>
-  <li><b>Stats vidéo</b> (quand le five a été analysé), comparées à la moyenne des joueurs du même match : ballon touché +0,004, passe réussie +0,02, passe perdue -0,02, récupération +0,03, duel gagné +0,02, duel perdu -0,015, +0,25 par km. Ce total est limité à ±1,2.</li>
+  <ul><li><b>Buts</b> +0,55 chacun, <b>passes décisives</b> +0,35, <b>contre son camp</b> -0,40.</li>
+  <li><b>Stats vidéo</b> (quand le five a été analysé), comparées à la moyenne des joueurs du même match : ballon touché +0,0028, passe réussie +0,014, passe perdue -0,014, récupération +0,021, duel gagné +0,014, duel perdu -0,0105, +0,175 par km. Ce total est limité à ±1,0.</li>
   <li><b>Gardien</b> : +0,3, puis -0,05 par but encaissé.</li></ul>
   <p>Couleurs : ${[3,6,6.5,7,8,9].map(v=>ratingPill(v)).join(' ')} · <b>Homme du match</b> = meilleure note (tous les ex-aequo).</p>
   <p>Seuls les fives analysés en vidéo ont une note : avec juste les buts et passes décisives, elle ne voudrait pas dire grand-chose.</p></div>`);

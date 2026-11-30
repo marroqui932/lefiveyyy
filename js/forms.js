@@ -518,7 +518,7 @@ function computedExport(){
   });
   return {
     note:'Données calculées par le site au moment de l’export. Notes /10 : seulement pour les fives analysés en vidéo.',
-    ratingFormula:'base 6,5 ; buts +0,45, passes D +0,30, csc -0,40 ; stats vidéo par rapport à la moyenne du match, ramenées au match entier : touche +0,004, passe réussie +0,02, passe perdue -0,02, récupération +0,03, duel gagné +0,02, duel perdu -0,015, km +0,25, total limité à ±1,2 ; gardien +0,3 - 0,05 par but encaissé ; pas de bonus de résultat ; note bornée 3-10',
+    ratingFormula:'base 6,5 ; buts +0,55, passes D +0,35, csc -0,40 ; stats vidéo par rapport à la moyenne du match, ramenées au match entier : touche +0,0028, passe réussie +0,014, passe perdue -0,014, récupération +0,021, duel gagné +0,014, duel perdu -0,0105, km +0,175, total limité à ±1,0 ; gardien +0,3 - 0,05 par but encaissé ; pas de bonus de résultat ; note bornée 3-10',
     fives, players,
     duos: compactRefs(safe(()=>duosData())), records: compactRefs(safe(()=>computeRecords()))};
 }
