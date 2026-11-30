@@ -518,7 +518,7 @@ function computedExport(){
   });
   return {
     note:'Données calculées par le site au moment de l’export. Notes /10 : seulement pour les fives analysés en vidéo.',
-    ratingFormula:'modèle Sofascore adapté : note = 6,5 + K x total (bornée 3-10), K tel que l’écart-type de toutes nos notes = 1,2 (Sofascore : 0,54, élargi pour le five) ; total en part de victoire : buts = 50 % probabilité de gagner ajoutée (modèle de Poisson, rythme de buts mesuré, score et minutes restantes) + 50 % valeur fixe (moyenne de tous nos buts) ; ( passeur 40 %, buteur 60 %, CSC négatif) ; actions vidéo = variation de P(marquer) - P(encaisser) en 12 s selon la position (mesurée sur nos matchs), récupérations ajustées à la possession adverse, corrigée du ballon non vu, ramenée au match entier, x n/(n+20), centrée, x valeur moyenne d’un but du match ; course = 0,25 but par km au-dessus de la moyenne du match (ramené au match entier) ; gardiens sans actions, +0,3 - 0,05 par but encaissé ; pas de bonus de résultat',
+    ratingFormula:'base 6,5 ; buts +0,45, passes D +0,30, csc -0,40 ; stats vidéo par rapport à la moyenne du match, ramenées au match entier : touche +0,004, passe réussie +0,02, passe perdue -0,02, récupération +0,03, duel gagné +0,02, duel perdu -0,015, km +0,25, total limité à ±1,2 ; gardien +0,3 - 0,05 par but encaissé ; pas de bonus de résultat ; note bornée 3-10',
     fives, players,
     duos: compactRefs(safe(()=>duosData())), records: compactRefs(safe(()=>computeRecords()))};
 }

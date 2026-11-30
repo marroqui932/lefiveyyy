@@ -126,10 +126,8 @@ function openPlayerMatchSheet(fiveId,playerId){
   } else body+=`<div class="notice" style="margin-top:10px;">${ic('info')}<div>Pas de stats vidéo pour ce five, donc pas de note ni d'homme du match.</div></div>`;
   if(rr){
     const pp=rr.parts;
-    body+=grp('Calcul de la note', row('Départ',fmtDec(pp.base,1))+row('Buts et passes D (valeur pour la victoire)',sign(pp.ga))
-      +(rr.hasAi? row('Actions (valeur mesurée, par rapport au match)',sign(pp.actions))
-        +(pp.run? row('Course (km, par rapport au match)',sign(pp.run)):''):'')
-      +(pp.gk? row('Gardien',sign(pp.gk)):'')+row('Note',ratingPill(rr.rating)));
+    body+=grp('Calcul de la note', row('Départ',fmtDec(pp.base,1))+row('Buts et passes D',sign(pp.ga))
+      +(rr.hasAi? row('Stats du match (par rapport aux autres)',sign(pp.ai)):'')+(pp.gk? row('Gardien',sign(pp.gk)):'')+row('Note',ratingPill(rr.rating)));
   }
   if(ai) body+=`<div class="ft-note">${aiReliabilityNote(aiF)}</div>`;
   openModal(`<h2>${fiveTitle(fiveId)} · fiche du match<button class="modal-close" onclick="closeModal()" aria-label="Fermer">${ic('x')}</button></h2>
@@ -143,12 +141,10 @@ function openPlayerMatchSheet(fiveId,playerId){
 function openRatingInfo(){
   openModal(`<h2>La note du match<button class="modal-close" onclick="closeModal()" aria-label="Fermer">${ic('x')}</button></h2>
   <div class="sf-sheet-body" style="line-height:1.55">
-  <p>Construite sur le modèle de la note <b>Sofascore</b> (dont la formule exacte n'est pas publique) et adaptée au five : chaque joueur part de <b>6,5</b>, chaque action la fait monter ou descendre, entre 3,0 et 10,0. Le résultat de l'équipe ne compte pas.</p>
-  <ul><li><b>Buts</b> : moitié selon ce que le but ajoute aux chances de gagner (calculées à partir du rythme de buts mesuré sur nos fives, du score et des minutes restantes), moitié une valeur fixe, comme chez Sofascore. Égaliser à la fin d'un match serré vaut beaucoup plus, mais un but marqué quand on mène largement compte quand même. <b>Passe décisive</b> : 40 % de la valeur du but. <b>Contre son camp</b> : la valeur offerte à l'adversaire, en négatif.</li>
-  <li><b>Actions vidéo</b> : chaque conduite de balle, passe, perte et récupération vaut <b>ce qu'elle change aux chances de marquer et d'encaisser</b>, selon l'endroit du terrain. Comme chez Sofascore, une passe qui fait avancer le jeu vaut plus qu'une passe en retrait. Ces valeurs sont <b>mesurées sur nos propres matchs</b>. Les récupérations sont ajustées à la possession adverse, et une valeur mesurée sur peu d'actions est rapprochée de la moyenne par prudence.</li>
-  <li><b>Course</b> : courir plus que la moyenne des joueurs du match rapporte des points, courir moins en coûte (km ramenés au match entier).</li>
-  <li><b>Gardien</b> : +0,3, puis -0,05 par but encaissé.</li>
-  <li><b>Échelle</b> : même départ que Sofascore (6,5), mais une échelle plus large : au five, chaque joueur pèse bien plus sur le match qu’au foot à 11, donc les grands matchs montent plus haut et les matchs ratés descendent plus bas.</li></ul>
+  <p>Inspirée de la note <b>Sofascore</b> : chaque joueur part de <b>6,5</b> et chaque stat la fait monter ou descendre, entre 3,0 et 10,0. Le résultat de l'équipe ne compte pas.</p>
+  <ul><li><b>Buts</b> +0,45 chacun, <b>passes décisives</b> +0,30, <b>contre son camp</b> -0,40.</li>
+  <li><b>Stats vidéo</b> (quand le five a été analysé), comparées à la moyenne des joueurs du même match : ballon touché +0,004, passe réussie +0,02, passe perdue -0,02, récupération +0,03, duel gagné +0,02, duel perdu -0,015, +0,25 par km. Ce total est limité à ±1,2.</li>
+  <li><b>Gardien</b> : +0,3, puis -0,05 par but encaissé.</li></ul>
   <p>Couleurs : ${[3,6,6.5,7,8,9].map(v=>ratingPill(v)).join(' ')} · <b>Homme du match</b> = meilleure note (tous les ex-aequo).</p>
   <p>Seuls les fives analysés en vidéo ont une note : avec juste les buts et passes décisives, elle ne voudrait pas dire grand-chose.</p></div>`);
 }
