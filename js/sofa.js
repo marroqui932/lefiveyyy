@@ -146,9 +146,11 @@ function openRatingInfo(){
   openModal(`<h2>La note du match<button class="modal-close" onclick="closeModal()" aria-label="Fermer">${ic('x')}</button></h2>
   <div class="sf-sheet-body" style="line-height:1.55">
   <p>Inspirée de la note <b>Sofascore</b> : chaque joueur part de <b>6,5</b> et chaque stat la fait monter ou descendre, entre 3,0 et 10,0. Le résultat de l'équipe ne compte pas.</p>
-  <ul><li><b>Buts</b> +0,60 chacun, <b>passes décisives</b> +0,37, <b>contre son camp</b> -0,15.</li>
-  <li><b>Stats vidéo</b> (quand le five a été analysé), comparées à la moyenne des joueurs du même match : ballon touché +0,0026, passe réussie +0,013, passe perdue -0,013, récupération +0,019, duel gagné +0,013, duel perdu -0,01, +0,16 par km. Ce total est limité à ±0,9.</li>
-  <li><b>Gardien</b> : +0,3, puis -0,05 par but encaissé.</li></ul>
+  <ul><li><b>Buts</b> +0,45 chacun, <b>passes décisives</b> +0,33, <b>contre son camp</b> -0,15.</li>
+  <li><b>Stats vidéo</b> (quand le five a été analysé), comparées à la moyenne des joueurs du même match :
+   ballon touché +0,002, passe réussie +0,015, passe perdue -0,012, <b>passe progressive</b> (5 m ou plus vers le but) +0,03, chaque mètre gagné vers le but par une passe ou balle au pied +0,002,
+   récupération +0,015 (+0,01 de plus si elle est haute, dans le tiers adverse), duel gagné +0,01, duel perdu -0,008, ballon perdu dans son propre tiers -0,01 de plus, +0,15 par km. Ce total est limité à ±1,0.</li>
+  <li><b>Gardien</b> : +0,3, puis -0,05 par but encaissé. Ses relances ne comptent pas dans le « jeu vers l'avant ».</li></ul>
   <p>Couleurs : ${[3,6,6.5,7,8,9].map(v=>ratingPill(v)).join(' ')} · <b>Homme du match</b> = meilleure note (tous les ex-aequo).</p>
   <p>Seuls les fives analysés en vidéo ont une note : avec juste les buts et passes décisives, elle ne voudrait pas dire grand-chose.</p></div>`);
 }

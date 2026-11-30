@@ -158,20 +158,26 @@ function playersInForm(){
 }
 
 /* ============================================================
-   NOTE DU MATCH SUR 10 (inspirée de Sofascore) : VERSION SIMPLE, TOUTES LES STATS
+   NOTE DU MATCH SUR 10 (inspirée de Sofascore) : TOUTES LES STATS
    Chaque joueur part de 6,5 ; chaque stat fait monter ou descendre la note (bornée de 3 à 10).
-   - buts +0,60 chacun, passes décisives +0,37, contre son camp -0,15 ;
+   - buts +0,45 chacun, passes décisives +0,33, contre son camp -0,15 ;
    - stats vidéo, par rapport à la moyenne des joueurs du MÊME match (ça neutralise les vidéos où le ballon
      est moins bien vu) et ramenées au match entier (un joueur moins bien suivi n'est pas pénalisé) :
-     ballon touché +0,00256, passe réussie +0,0128, passe perdue -0,0128, récupération +0,0192,
-     duel gagné +0,0128, duel perdu -0,0096, km +0,16 ; ce total est limité à ±0,9 ;
-   - gardien (repéré par l'IA) : +0,3, puis -0,05 par but encaissé ;
+     ballon touché +0,002, passe réussie +0,015, passe perdue -0,012, passe progressive (5 m ou plus vers
+     le but) +0,03, mètre gagné par une passe +0,002, mètre gagné balle au pied +0,002, récupération +0,015,
+     récupération haute (en plus) +0,01, duel gagné +0,01, duel perdu -0,008, ballon perdu dans son camp
+     (en plus) -0,01, km +0,15 ; ce total est limité à ±1,0 ;
+   - gardien (repéré par l'IA) : pas de stats « jeu vers l'avant » (ses relances les gonfleraient) ;
+     +0,3, puis -0,05 par but encaissé ;
    - pas de bonus ni de malus selon le résultat.
+   Fives importés sans les stats avancées : ces stats-là ne comptent simplement pas.
    Seuls les fives qui ont des stats vidéo (IA) sont notés. Calculée à chaque affichage.
    ============================================================ */
 const RATING_BASE=6.5;
-const RATING_GOAL=.6, RATING_ASSIST=.37, RATING_OWN_GOAL=-.15, RATING_AI_CAP=.9;
-const RATING_ACTIONS={touches:.00256, passesOk:.0128, passesLost:-.0128, interceptions:.0192, duelsWon:.0128, duelsLost:-.0096, distanceKm:.16};
+const RATING_GOAL=.45, RATING_ASSIST=.33, RATING_OWN_GOAL=-.15, RATING_AI_CAP=1.0;
+const RATING_ACTIONS={touches:.002, passesOk:.015, passesLost:-.012, progressivePasses:.03, passMetersGained:.002, carryMeters:.002,
+  interceptions:.015, highRecoveries:.01, duelsWon:.01, duelsLost:-.008, dangerousLosses:-.01, distanceKm:.15};
+const RATING_ADVANCED=['progressivePasses','passMetersGained','carryMeters','highRecoveries','dangerousLosses'];
 function aiStatsForFive(fiveId){ return (STATE.aiStats||{})[fiveId] || null; }
 function aiPlayerStats(fiveId,playerId){
   const s=aiStatsForFive(fiveId);
@@ -183,24 +189,27 @@ function matchRatings(fiveId){
     if(!five || isFutureFive(five) || !goalsForFive(fiveId).length || !aiStatsForFive(fiveId)) return null;
     const sc=fiveScore(fiveId), ai=aiStatsForFive(fiveId), L=ai.analysedMinutes||60;
     const parts=participationsForFive(fiveId).filter(p=>p.teamId==='A'||p.teamId==='B');
-    // stats ramenées au match entier, puis écart à la moyenne du match
-    const x={};
+    // stats ramenées au match entier, puis écart à la moyenne du match (stats avancées : joueurs de champ seulement)
+    const x={}, gk={};
     parts.forEach(p=>{ const s=aiPlayerStats(fiveId,p.playerId); if(!s) return;
-      const f=L/Math.max(s.minutes||0,20); x[p.playerId]={};
+      const f=L/Math.max(s.minutes||0,20); x[p.playerId]={}; gk[p.playerId]=!!s.goalkeeper;
       Object.keys(RATING_ACTIONS).forEach(k=>{ x[p.playerId][k]=(s[k]||0)*f; }); });
     const ids=Object.keys(x), mu={};
-    Object.keys(RATING_ACTIONS).forEach(k=>{ mu[k]=ids.length? ids.reduce((a,id)=>a+x[id][k],0)/ids.length : 0; });
+    Object.keys(RATING_ACTIONS).forEach(k=>{ const pool=RATING_ADVANCED.includes(k)? ids.filter(id=>!gk[id]) : ids;
+      mu[k]=pool.length? pool.reduce((a,id)=>a+x[id][k],0)/pool.length : 0; });
     const out={};
     parts.forEach(p=>{
       const st=playerStatsForFive(p.playerId,fiveId), s=aiPlayerStats(fiveId,p.playerId);
       const theirs= p.teamId==='A'? sc.b : sc.a;
       const ga=RATING_GOAL*st.goals+RATING_ASSIST*st.assists+RATING_OWN_GOAL*st.ownGoals;
       let act=0;
-      if(x[p.playerId] && ids.length>=4) Object.entries(RATING_ACTIONS).forEach(([k,w])=>{ act+=w*(x[p.playerId][k]-mu[k]); });
+      if(x[p.playerId] && ids.length>=4) Object.entries(RATING_ACTIONS).forEach(([k,w])=>{
+        if(gk[p.playerId] && RATING_ADVANCED.includes(k)) return;
+        act+=w*(x[p.playerId][k]-mu[k]); });
       const aiPart=Math.max(-RATING_AI_CAP,Math.min(RATING_AI_CAP,act));
-      const gk= s&&s.goalkeeper? .3-.05*theirs : 0;
-      const r=Math.max(3,Math.min(10,RATING_BASE+ga+aiPart+gk));
-      out[p.playerId]={rating:Math.round(r*10)/10, teamId:p.teamId, parts:{base:RATING_BASE,result:0,ga,ai:aiPart,actions:aiPart,gk}, hasAi:!!s};
+      const gkPart= s&&s.goalkeeper? .3-.05*theirs : 0;
+      const r=Math.max(3,Math.min(10,RATING_BASE+ga+aiPart+gkPart));
+      out[p.playerId]={rating:Math.round(r*10)/10, teamId:p.teamId, parts:{base:RATING_BASE,result:0,ga,ai:aiPart,actions:aiPart,gk:gkPart}, hasAi:!!s};
     });
     return out;
   });
