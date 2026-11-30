@@ -120,7 +120,11 @@ function openPlayerMatchSheet(fiveId,playerId){
   if(ai){
     body+=grp('Ballon', row('Touches de balle',ai.touches)+row('Passes réussies',ai.passesOk)+row('Passes reçues',ai.passesReceived)
       +row('Passes interceptées',ai.passesLost)+row('Précision des passes',tried? Math.round(100*ai.passesOk/tried)+' %':'–', tried? `${ai.passesOk}/${tried}`:''));
-    body+=grp('Défense', row('Récupérations',ai.interceptions)+row('Duels gagnés',`${ai.duelsWon}/${ai.duelsWon+ai.duelsLost}`));
+    if(ai.progressivePasses!=null) body+=grp('Jeu vers l\'avant', row('Passes progressives',ai.progressivePasses,'5 m ou plus gagnés vers le but')
+      +row('Mètres gagnés par ses passes',fmtDec(ai.passMetersGained,0)+' m')+row('Mètres gagnés ballon au pied',fmtDec(ai.carryMeters,0)+' m')
+      +row('Temps avec le ballon',fmtDec(ai.possessionSec/60,1)+' min'));
+    body+=grp('Défense', row('Récupérations',ai.interceptions)+(ai.highRecoveries!=null? row('Récupérations hautes',ai.highRecoveries,'dans le tiers adverse'):'')
+      +row('Duels gagnés',`${ai.duelsWon}/${ai.duelsWon+ai.duelsLost}`)+(ai.dangerousLosses!=null? row('Ballons perdus dans son camp',ai.dangerousLosses,'dans son propre tiers'):''));
     body+=grp('Physique', row('Distance parcourue',fmtDec(ai.distanceKm,2)+' km'));
     body+=`<div class="sf-sgrp"><div class="sf-sgrp-t">Heatmap <small>(attaque vers la droite →)</small></div>${heatmapSVG(ai.heatmap)}</div>`;
   } else body+=`<div class="notice" style="margin-top:10px;">${ic('info')}<div>Pas de stats vidéo pour ce five, donc pas de note ni d'homme du match.</div></div>`;
@@ -177,11 +181,16 @@ function fiveStatsTabHTML(fiveId){
       +cmp('Touches de balle',sum('A','touches'),sum('B','touches'))+cmp('Passes réussies',sum('A','passesOk'),sum('B','passesOk'))
       +cmp('Passes interceptées',sum('A','passesLost'),sum('B','passesLost'))+cmp('Récupérations',sum('A','interceptions'),sum('B','interceptions'))
       +cmp('Duels gagnés',sum('A','duelsWon'),sum('B','duelsWon'))+cmp('Distance totale',sum('A','distanceKm'),sum('B','distanceKm'),v=>fmtDec(v,1)+' km');
+    if(ai.players&&ai.players.some(x=>x.progressivePasses!=null))
+      teamCmp+=cmp('Passes progressives',sum('A','progressivePasses'),sum('B','progressivePasses'))
+        +cmp('Récupérations hautes',sum('A','highRecoveries'),sum('B','highRecoveries'))
+        +cmp('Ballons perdus dans son camp',sum('A','dangerousLosses'),sum('B','dangerousLosses'));
   }
   if(!ai && fiveStatsSort==='rating') fiveStatsSort='goals';
   const cols=(ai? [{k:'rating',l:'Note'}] : []).concat([{k:'goals',l:'Buts'},{k:'assists',l:'Passes D'}])
     .concat(ai? [{k:'minutes',l:'Min.',d:0},{k:'touches',l:'Touches'},{k:'passesOk',l:'Passes'},{k:'acc',l:'% passes'},{k:'interceptions',l:'Récup.'},
-      {k:'duelsWon',l:'Duels G'},{k:'distanceKm',l:'Km',d:2}] : []);
+      {k:'duelsWon',l:'Duels G'},{k:'distanceKm',l:'Km',d:2}] : [])
+    .concat(ai&&ai.players&&ai.players.some(x=>x.progressivePasses!=null)? [{k:'progressivePasses',l:'Passes prog.'},{k:'highRecoveries',l:'Récup. hautes'},{k:'dangerousLosses',l:'Pertes camp'}] : []);
   const rows=parts.map(p=>{ const st=playerStatsForFive(p.playerId,fiveId), s=aiPlayerStats(fiveId,p.playerId)||{};
     const tried=(s.passesOk||0)+(s.passesLost||0);
     return {p, v:Object.assign({}, s, {rating:r[p.playerId]? r[p.playerId].rating : null, goals:st.goals, assists:st.assists, acc:tried? Math.round(100*s.passesOk/tried):null})}; });
@@ -198,7 +207,20 @@ function fiveStatsTabHTML(fiveId){
       return s? `<button class="sf-heat-card" onclick="openPlayerMatchSheet('${fiveId}','${p.playerId}')"><div class="sf-heat-h"><span class="sb-dot ${p.teamId.toLowerCase()}"></span>${esc(playerName(p.player))}${r[p.playerId]? ratingPill(r[p.playerId].rating):''}</div>${heatmapSVG(s.heatmap)}</button>` : ''; }).join('')}</div>` : '';
   return `<div class="sf-stats-card"><div class="sf-cmp-head"><span><span class="sb-dot a"></span>Équipe A</span><span>Équipe B<span class="sb-dot b"></span></span></div>${teamCmp}</div>
     ${ai? `<div class="ft-note" style="margin:6px 0 0;">${aiReliabilityNote(ai)}</div>` : `<div class="notice" style="margin-top:12px;">${ic('info')}<div>Pas encore de stats vidéo pour ce five. Elles s'ajoutent depuis <b>Données › Stats IA</b>.</div></div>`}
-    ${sectionTitle('users','Joueurs','<span class="count">clique sur une colonne pour trier</span>')}${table}${heat}`;
+    ${sectionTitle('users','Joueurs','<span class="count">clique sur une colonne pour trier</span>')}${table}${passNetworkHTML(fiveId)}${heat}`;
+}
+
+/* ---------- réseau de passes d'un five : les combinaisons les plus fréquentes ---------- */
+function passNetworkHTML(fiveId){
+  const ai=aiStatsForFive(fiveId); if(!ai||!ai.passNetwork||!ai.passNetwork.length) return '';
+  const byName={}; (ai.players||[]).forEach(x=>{ if(x.playerId) byName[x.name]=x.playerId; });
+  const rows=ai.passNetwork.filter(x=>byName[x.from]&&byName[x.to]).slice(0,10);
+  if(!rows.length) return '';
+  const mx=rows[0].n;
+  const who=id=>{ const t=teamOfPlayerInFive(fiveId,id); return `<span class="sb-dot ${(t||'').toLowerCase()}"></span>${esc(playerName(getPlayer(id)))}`; };
+  return `${sectionTitle('shuffle','Qui passe à qui','<span class="count">les 10 combinaisons les plus fréquentes</span>')}
+    <div class="card sf-net">${rows.map(x=>`<div class="sf-net-row"><span class="sf-net-who">${who(byName[x.from])} → ${who(byName[x.to])}</span>
+      <span class="sf-net-bar"><i style="width:${Math.round(100*x.n/mx)}%"></i></span><b>${x.n}</b></div>`).join('')}</div>`;
 }
 
 /* ---------- profil joueur : notes ---------- */
@@ -341,7 +363,10 @@ function playerAiAggregate(playerId){
     }
     return {n, heat, heatMin, zones, heatN:games.filter(x=>x.s.heatmap&&x.s.heatmap.length).length, km:n? sum('distanceKm')/n : 0, touches:n? sum('touches')/n : 0,
       passes:n? sum('passesOk')/n : 0, passPct:tried? 100*sum('passesOk')/tried : 0, recov:n? sum('interceptions')/n : 0,
-      duelPct:duels? 100*sum('duelsWon')/duels : 0};
+      duelPct:duels? 100*sum('duelsWon')/duels : 0,
+      ...(()=>{ const g2=games.filter(x=>x.s.progressivePasses!=null), m=g2.length, s2=k=>g2.reduce((a,x)=>a+(x.s[k]||0),0);
+        return m? {n2:m, prog:s2('progressivePasses')/m, highRec:s2('highRecoveries')/m, dangLoss:s2('dangerousLosses')/m,
+          gainM:(s2('passMetersGained')+s2('carryMeters'))/m, possMin:s2('possessionSec')/60/m} : {n2:0}; })()};
   });
 }
 function compareRatingsSectionHTML(a,b){
@@ -363,6 +388,15 @@ function compareRatingsSectionHTML(a,b){
       ${compareBar('Récupérations par match', A.recov, B.recov, 1)}
       ${compareBar('% de duels gagnés', A.duelPct, B.duelPct, 0, '%')}
     </div>
+    ${A.n2||B.n2? `<div class="card">
+      ${compareBar('Passes progressives par match', A.prog||0, B.prog||0, 1)}
+      ${compareBar('Mètres gagnés vers le but par match', A.gainM||0, B.gainM||0, 0, ' m')}
+      ${compareBar('Temps avec le ballon par match', A.possMin||0, B.possMin||0, 1, ' min')}
+    </div>
+    <div class="card">
+      ${compareBar('Récupérations hautes par match', A.highRec||0, B.highRec||0, 1)}
+      ${compareBar('Ballons perdus dans son camp par match', A.dangLoss||0, B.dangLoss||0, 1)}
+    </div>` : ''}
   </div>
   ${A.heat||B.heat? `<div class="grid grid-2" style="margin-top:12px;">
     <div class="sf-heat-card"><div class="sf-heat-h"><span class="sb-dot a"></span>Heatmap de ${esc(a.name)}</div>${A.heat? heatmapSVG(A.heat) : '<div class="page-sub">Pas de five analysé</div>'}</div>

@@ -156,3 +156,12 @@
 .rating.r-6,.rating.r-65,.rating.r-7,.rating.r-8{color:#0b1220}
 .rating.sf-rt{color:#fff}
 .rating.r-6.sf-rt,.rating.r-65.sf-rt,.rating.r-7.sf-rt,.rating.r-8.sf-rt{color:#0b1220}
+
+/* réseau de passes */
+.sf-net{padding:10px 14px}
+.sf-net-row{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr 32px;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.sf-net-row:last-child{border-bottom:0}
+.sf-net-who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.sf-net-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.sf-net-bar i{display:block;height:100%;background:var(--accent,#3ddc84)}
+.sf-net-row b{text-align:right;font-variant-numeric:tabular-nums}
