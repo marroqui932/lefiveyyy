@@ -126,7 +126,7 @@ function openPlayerMatchSheet(fiveId,playerId){
   } else body+=`<div class="notice" style="margin-top:10px;">${ic('info')}<div>Pas de stats vidéo pour ce five, donc pas de note ni d'homme du match.</div></div>`;
   if(rr){
     const pp=rr.parts;
-    body+=grp('Calcul de la note', row('Départ',fmtDec(pp.base,1))+row('Résultat',sign(pp.result))+row('Buts et passes D',sign(pp.ga))
+    body+=grp('Calcul de la note', row('Départ',fmtDec(pp.base,1))+(pp.result? row('Résultat',sign(pp.result)):'')+row('Buts et passes D',sign(pp.ga))
       +(rr.hasAi? (pp.cover? row('Actions (valeur mesurée, par rapport au match)',sign(pp.actions))+row('Repli sur les buts encaissés',sign(pp.cover)) : row('Actions (vidéo, par rapport au match)',sign(pp.ai))):'')+(pp.gk? row('Gardien',sign(pp.gk)):'')+row('Note',ratingPill(rr.rating)));
   }
   if(ai) body+=`<div class="ft-note">${aiReliabilityNote(aiF)}</div>`;
@@ -143,7 +143,7 @@ function openRatingInfo(){
   <div class="sf-sheet-body" style="line-height:1.55">
   <p>Inspirée de la note Sofascore : chaque joueur part de <b>6,5</b> et chaque action la fait monter ou descendre, entre 3,0 et 10,0.</p>
   <ul><li><b>Buts</b> +0,45, <b>passes décisives</b> +0,30, <b>contre son camp</b> -0,40, selon ce que le but change au match : donner l'avantage x1,4, égaliser x1,3, mener de 2 x1,0, revenir à -1 x0,85, mener de 3 x0,8, but quand l'écart est déjà large x0,6. Encore x1,2 si le match est serré dans les dernières minutes.</li>
-  <li><b>Résultat</b> : selon l'écart, de ±0,13 (1 but d'écart) à ±0,40 au plus</li>
+  <li><b>Pas de bonus pour la victoire</b> : la note juge ce que le joueur a fait, pas le résultat de son équipe.</li>
   <li><b>Actions vidéo</b> (quand le five a été analysé) : chaque conduite de balle, passe, perte et récupération vaut <b>ce qu'elle change aux chances de marquer et d'encaisser</b> dans les secondes qui suivent, selon l'endroit du terrain. Ces valeurs sont <b>mesurées sur nos propres matchs</b>, rien n'est choisi à la main : perdre le ballon devant son but coûte beaucoup plus que dans le camp adverse, une passe qui fait avancer le jeu rapporte plus qu'une passe en retrait. Les récupérations sont ajustées à la possession adverse, et une valeur mesurée sur peu d'actions est rapprochée de la moyenne par prudence. Tout est comparé aux autres joueurs du même match.</li>
   <li><b>Repli</b> : sur les buts encaissés, être entre le ballon et son but 2 secondes avant le tir, comparé à ses coéquipiers.</li>
   <li><b>Gardien</b> : +0,3, puis -0,05 par but encaissé</li></ul>

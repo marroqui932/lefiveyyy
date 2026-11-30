@@ -164,7 +164,7 @@ function playersInForm(){
      (écart avant le but, vu de l'équipe qui en profite) : donne l'avantage x1,4, égalise x1,3,
      +2 x1,0, revient à -1 x0,85, +3 x0,8, au-delà (ou réduit un gros retard) x0,6 ;
      x1,2 en plus si le match est serré (écart de 1 ou moins) dans le dernier 20 % du match ;
-   - résultat selon l'écart : ±(0,10 + 0,03 par but d'écart), au plus ±0,40 ;
+   - pas de bonus ou malus selon le résultat : la note juge le joueur, pas son équipe ;
    - actions vidéo (fichiers v3, action_values.py) : chaque conduite, passe, perte et récupération vaut ce
      qu'elle change aux chances de marquer et d'encaisser dans les 12 s, mesuré sur NOS matchs selon l'endroit
      du terrain (rien n'est choisi à la main). Récupérations ajustées à la possession adverse (comme Opta).
@@ -243,7 +243,7 @@ function matchRatings(fiveId){
     const out={};
     parts.forEach(p=>{
       const mine= p.teamId==='A'? sc.a : sc.b, theirs= p.teamId==='A'? sc.b : sc.a, gd=mine-theirs;
-      const result= gd===0? 0 : Math.sign(gd)*Math.min(.4, .1+.03*Math.abs(gd));
+      const result=0;   // la note juge le joueur, pas le résultat de son équipe
       const ga=goalImpactPoints(fiveId)[p.playerId]||0;
       const aiPart=softCap((act[p.playerId]||0)+(cover[p.playerId]||0),1.5);
       const s=S(p.playerId);
