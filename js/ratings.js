@@ -165,10 +165,17 @@ function playersInForm(){
      +2 x1,0, revient à -1 x0,85, +3 x0,8, au-delà (ou réduit un gros retard) x0,6 ;
      x1,2 en plus si le match est serré (écart de 1 ou moins) dans le dernier 20 % du match ;
    - résultat selon l'écart : ±(0,10 + 0,03 par but d'écart), au plus ±0,40 ;
-   - actions vidéo, chacune avec sa valeur, comptées par rapport à la moyenne du MÊME match
-     (ça neutralise les vidéos où le ballon est moins bien repéré) et ramenées au match entier :
-     passe réussie +0,025, passe perdue -0,035, récupération +0,035, duel gagné +0,02, duel perdu -0,02,
-     km +0,25 ; le total est adouci au-delà de ±1,5 ;
+   - actions vidéo (fichiers v3, action_values.py) : chaque conduite, passe, perte et récupération vaut ce
+     qu'elle change aux chances de marquer et d'encaisser dans les 12 s, mesuré sur NOS matchs selon l'endroit
+     du terrain (rien n'est choisi à la main). Récupérations ajustées à la possession adverse (comme Opta).
+     Converti en points comme un but (1 but d'écart attendu = 0,45), corrigé pour le ballon non vu, ramené au
+     match entier, rapproché de 0 quand il y a peu d'actions (prudence), puis compté par rapport au match.
+     Les gardiens n'ont pas cette partie (ils ont la leur, plus bas) ;
+   - repli : sur les buts encaissés, être entre le ballon et son but 2 s avant le tir, par rapport à ses
+     coéquipiers (la moitié de la valeur d'un but encaissé est répartie ainsi) ;
+   - anciens fichiers (sans valeur des actions) : passe réussie +0,025, perdue -0,035, récupération +0,035,
+     duel gagné +0,02, perdu -0,02, km +0,25, par rapport au match ;
+   - total des actions adouci au-delà de ±1,5 ;
    - gardien (repéré par l'IA) : +0,3, puis -0,05 par but encaissé.
    Seuls les fives qui ont des stats vidéo (IA) sont notés.
    Calculée à chaque affichage : changer la formule ne demande aucune nouvelle saisie.
@@ -194,32 +201,56 @@ function aiPlayerStats(fiveId,playerId){
   const s=aiStatsForFive(fiveId);
   return s? (s.players||[]).find(p=>p.playerId===playerId) || null : null;
 }
+const RATING_GOAL=.45;          // valeur d'un but : sert aussi à convertir la valeur des actions en points
+const RATING_SHRINK_N=20;       // prudence : avec n actions, on garde n/(n+20) de la valeur mesurée
 function matchRatings(fiveId){
   return cached('ratings:'+fiveId,()=>{
     const five=getFive(fiveId);
     if(!five || isFutureFive(five) || !goalsForFive(fiveId).length || !aiStatsForFive(fiveId)) return null;
     const sc=fiveScore(fiveId);
     const parts=participationsForFive(fiveId).filter(p=>p.teamId==='A'||p.teamId==='B');
-    const ai=aiStatsForFive(fiveId), L=ai.analysedMinutes||60;
-    // actions ramenées au match entier (un joueur moins bien suivi n'est pas pénalisé), puis écart à la moyenne du match
-    const x={};
-    parts.forEach(p=>{ const s=aiPlayerStats(fiveId,p.playerId); if(!s) return;
-      const f=L/Math.max(s.minutes||0,20); x[p.playerId]={};
-      Object.keys(RATING_ACTIONS).forEach(k=>{ x[p.playerId][k]=(s[k]||0)*f; }); });
-    const ids=Object.keys(x), mu={};
-    Object.keys(RATING_ACTIONS).forEach(k=>{ mu[k]=ids.length? ids.reduce((a,id)=>a+x[id][k],0)/ids.length : 0; });
+    const ai=aiStatsForFive(fiveId), L=ai.analysedMinutes||60, seen=Math.max(.3,(ai.ballSeenPct||100)/100);
+    const S=id=>aiPlayerStats(fiveId,id);
+    const hasVA=parts.some(p=>S(p.playerId)&&S(p.playerId).actionValue);
+    const act={}, cover={};
+    if(hasVA){
+      // valeur des actions (en buts d'écart attendus), joueurs de champ seulement
+      const va={};
+      parts.forEach(p=>{ const s=S(p.playerId); if(!s||!s.actionValue||s.goalkeeper) return;
+        const n=s.actionValue.actions||0;
+        va[p.playerId]=s.actionValue.value_added*(L/Math.max(s.minutes||0,20))*(n/(n+RATING_SHRINK_N))/seen; });
+      const ids=Object.keys(va), mu=ids.length? ids.reduce((a,id)=>a+va[id],0)/ids.length : 0;
+      if(ids.length>=4) ids.forEach(id=>{ act[id]=RATING_GOAL*(va[id]-mu); });
+      // repli : par équipe, taux « entre le ballon et son but » sur les buts encaissés, comparé aux coéquipiers
+      ['A','B'].forEach(t=>{
+        const conceded= t==='A'? sc.b : sc.a;
+        const ps=parts.filter(p=>p.teamId===t).map(p=>({id:p.playerId,s:S(p.playerId)}))
+          .filter(x=>x.s&&x.s.cover&&x.s.cover.conceded>0&&!x.s.goalkeeper);
+        if(ps.length<2) return;
+        const rate=x=>x.s.cover.behind/x.s.cover.conceded, m=ps.reduce((a,x)=>a+rate(x),0)/ps.length;
+        ps.forEach(x=>{ cover[x.id]=.5*RATING_GOAL*conceded*(rate(x)-m)/ps.length; });
+      });
+    } else {
+      // anciens fichiers : valeur fixe par action, ramenée au match entier, par rapport à la moyenne du match
+      const x={};
+      parts.forEach(p=>{ const s=S(p.playerId); if(!s) return;
+        const f=L/Math.max(s.minutes||0,20); x[p.playerId]={};
+        Object.keys(RATING_ACTIONS).forEach(k=>{ x[p.playerId][k]=(s[k]||0)*f; }); });
+      const ids=Object.keys(x), mu={};
+      Object.keys(RATING_ACTIONS).forEach(k=>{ mu[k]=ids.length? ids.reduce((a,id)=>a+x[id][k],0)/ids.length : 0; });
+      if(ids.length>=4) ids.forEach(id=>{ act[id]=Object.entries(RATING_ACTIONS).reduce((a,[k,w])=>a+w*(x[id][k]-mu[k]),0); });
+    }
     const out={};
     parts.forEach(p=>{
       const mine= p.teamId==='A'? sc.a : sc.b, theirs= p.teamId==='A'? sc.b : sc.a, gd=mine-theirs;
       const result= gd===0? 0 : Math.sign(gd)*Math.min(.4, .1+.03*Math.abs(gd));
       const ga=goalImpactPoints(fiveId)[p.playerId]||0;
-      let act=0;
-      if(x[p.playerId] && ids.length>=4) Object.entries(RATING_ACTIONS).forEach(([k,w])=>{ act+=w*(x[p.playerId][k]-mu[k]); });
-      const aiPart=softCap(act,1.5);
-      const s=aiPlayerStats(fiveId,p.playerId);
+      const aiPart=softCap((act[p.playerId]||0)+(cover[p.playerId]||0),1.5);
+      const s=S(p.playerId);
       const gk= s&&s.goalkeeper? .3-.05*theirs : 0;
       const r=Math.max(3,Math.min(10,RATING_BASE+result+ga+aiPart+gk));
-      out[p.playerId]={rating:Math.round(r*10)/10, teamId:p.teamId, parts:{base:RATING_BASE,result,ga,ai:aiPart,gk}, hasAi:!!s};
+      out[p.playerId]={rating:Math.round(r*10)/10, teamId:p.teamId,
+        parts:{base:RATING_BASE,result,ga,ai:aiPart,actions:act[p.playerId]||0,cover:cover[p.playerId]||0,gk}, hasAi:!!s};
     });
     return out;
   });

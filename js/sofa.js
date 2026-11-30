@@ -127,7 +127,7 @@ function openPlayerMatchSheet(fiveId,playerId){
   if(rr){
     const pp=rr.parts;
     body+=grp('Calcul de la note', row('Départ',fmtDec(pp.base,1))+row('Résultat',sign(pp.result))+row('Buts et passes D',sign(pp.ga))
-      +(rr.hasAi? row('Actions (vidéo, par rapport au match)',sign(pp.ai)):'')+(pp.gk? row('Gardien',sign(pp.gk)):'')+row('Note',ratingPill(rr.rating)));
+      +(rr.hasAi? (pp.cover? row('Actions (valeur mesurée, par rapport au match)',sign(pp.actions))+row('Repli sur les buts encaissés',sign(pp.cover)) : row('Actions (vidéo, par rapport au match)',sign(pp.ai))):'')+(pp.gk? row('Gardien',sign(pp.gk)):'')+row('Note',ratingPill(rr.rating)));
   }
   if(ai) body+=`<div class="ft-note">${aiReliabilityNote(aiF)}</div>`;
   openModal(`<h2>${fiveTitle(fiveId)} · fiche du match<button class="modal-close" onclick="closeModal()" aria-label="Fermer">${ic('x')}</button></h2>
@@ -144,8 +144,8 @@ function openRatingInfo(){
   <p>Inspirée de la note Sofascore : chaque joueur part de <b>6,5</b> et chaque action la fait monter ou descendre, entre 3,0 et 10,0.</p>
   <ul><li><b>Buts</b> +0,45, <b>passes décisives</b> +0,30, <b>contre son camp</b> -0,40, selon ce que le but change au match : donner l'avantage x1,4, égaliser x1,3, mener de 2 x1,0, revenir à -1 x0,85, mener de 3 x0,8, but quand l'écart est déjà large x0,6. Encore x1,2 si le match est serré dans les dernières minutes.</li>
   <li><b>Résultat</b> : selon l'écart, de ±0,13 (1 but d'écart) à ±0,40 au plus</li>
-  <li><b>Actions vidéo</b> (quand le five a été analysé), comptées par rapport à la moyenne des joueurs du même match :
-   passe réussie +0,025, passe perdue -0,035, récupération +0,035, duel gagné +0,02, duel perdu -0,02, +0,25 par km. Un joueur qui tente beaucoup mais perd souvent le ballon n'est donc pas avantagé.</li>
+  <li><b>Actions vidéo</b> (quand le five a été analysé) : chaque conduite de balle, passe, perte et récupération vaut <b>ce qu'elle change aux chances de marquer et d'encaisser</b> dans les secondes qui suivent, selon l'endroit du terrain. Ces valeurs sont <b>mesurées sur nos propres matchs</b>, rien n'est choisi à la main : perdre le ballon devant son but coûte beaucoup plus que dans le camp adverse, une passe qui fait avancer le jeu rapporte plus qu'une passe en retrait. Les récupérations sont ajustées à la possession adverse, et une valeur mesurée sur peu d'actions est rapprochée de la moyenne par prudence. Tout est comparé aux autres joueurs du même match.</li>
+  <li><b>Repli</b> : sur les buts encaissés, être entre le ballon et son but 2 secondes avant le tir, comparé à ses coéquipiers.</li>
   <li><b>Gardien</b> : +0,3, puis -0,05 par but encaissé</li></ul>
   <p>Couleurs : ${[3,6,6.5,7,8,9].map(v=>ratingPill(v)).join(' ')} · <b>Homme du match</b> = meilleure note (tous les ex-aequo).</p>
   <p>Seuls les fives analysés en vidéo ont une note : avec juste les buts et passes décisives, elle ne voudrait pas dire grand-chose.</p></div>`);
