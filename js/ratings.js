@@ -158,99 +158,131 @@ function playersInForm(){
 }
 
 /* ============================================================
-   NOTE DU MATCH SUR 10 (inspirée de Sofascore) ET HOMME DU MATCH
-   Chaque joueur part de 6,5 et chaque action fait monter ou descendre la note (3,0 à 10,0).
-   - buts +0,45, passes décisives +0,30, CSC -0,40, multipliés selon ce que le but change au match
-     (écart avant le but, vu de l'équipe qui en profite) : donne l'avantage x1,4, égalise x1,3,
-     +2 x1,0, revient à -1 x0,85, +3 x0,8, au-delà (ou réduit un gros retard) x0,6 ;
-     x1,2 en plus si le match est serré (écart de 1 ou moins) dans le dernier 20 % du match ;
-   - pas de bonus ou malus selon le résultat : la note juge le joueur, pas son équipe ;
-   - actions vidéo (fichiers v3, action_values.py) : chaque conduite, passe, perte et récupération vaut ce
-     qu'elle change aux chances de marquer et d'encaisser dans les 12 s, mesuré sur NOS matchs selon l'endroit
-     du terrain (rien n'est choisi à la main). Récupérations ajustées à la possession adverse (comme Opta).
-     Converti en points comme un but (1 but d'écart attendu = 0,45), corrigé pour le ballon non vu, ramené au
-     match entier, rapproché de 0 quand il y a peu d'actions (prudence), puis compté par rapport au match.
-     Les gardiens n'ont pas cette partie (ils ont la leur, plus bas) ;
-   - repli : sur les buts encaissés, être entre le ballon et son but 2 s avant le tir, par rapport à ses
-     coéquipiers (la moitié de la valeur d'un but encaissé est répartie ainsi) ;
-   - anciens fichiers (sans valeur des actions) : passe réussie +0,025, perdue -0,035, récupération +0,035,
-     duel gagné +0,02, perdu -0,02, km +0,25, par rapport au match ;
-   - total des actions adouci au-delà de ±1,5 ;
-   - gardien (repéré par l'IA) : +0,3, puis -0,05 par but encaissé.
-   Seuls les fives qui ont des stats vidéo (IA) sont notés.
-   Calculée à chaque affichage : changer la formule ne demande aucune nouvelle saisie.
+   NOTE DU MATCH SUR 10, CONSTRUITE COMME CELLE DE SOFASCORE (adaptée au five)
+   Principes Sofascore repris : départ 6,5, échelle 3 à 10 ; chaque action vaut ce qu'elle change aux chances
+   de marquer ou d'encaisser (passes, conduites, défense), selon son contexte ; positif ou négatif ; même calcul
+   pour tous (sauf gardiens) ; le résultat de l'équipe ne compte pas ; « erreur menant à un but » pénalisée.
+   Tout est d'abord mesuré dans UNE seule unité, la « part de victoire » (1 = une victoire, 0,5 = un nul) :
+   - buts : ce que le but ajoute à la probabilité de gagner (modèle mesuré sur nos fives : rythme de buts,
+     score, minutes restantes). Égaliser à la fin d'un match serré vaut beaucoup, le 12e but à 11-5 presque rien.
+     Passe décisive : 40 % de la valeur du but (le buteur garde 60 %) ; CSC : la valeur donnée à l'adversaire, en négatif ;
+   - actions vidéo (action_values.py) : variation des chances de marquer/encaisser, mesurée sur nos matchs selon
+     l'endroit du terrain, ajustée à la possession adverse ; corrigée du ballon non vu, ramenée au match entier,
+     prudence n/(n+20), par rapport au match ; convertie en part de victoire au prix moyen d'un but dans CE match ;
+   - repli sur buts encaissés et erreurs menant à un but (la moitié de la valeur d'un but, à ce même prix) ;
+   - gardiens : pas de partie « actions » (relances faussées) ; +0,3 puis -0,05 par but encaissé.
+   Étalonnage : note = 6,5 + K x (total), avec K choisi pour que l'écart-type de toutes nos notes soit celui
+   mesuré chez Sofascore (0,54, étude Journal of Sports Sciences 2025). K est recalculé à chaque nouveau five.
+   Anciens fichiers (sans valeur des actions) : passe réussie +0,025, perdue -0,035, récupération +0,035,
+   duel gagné +0,02, perdu -0,02, km +0,25 (en points, centrés sur le match), convertis dans la même unité.
+   Seuls les fives qui ont des stats vidéo (IA) sont notés. Calculée à chaque affichage.
    ============================================================ */
 const RATING_BASE=6.5;
+const RATING_SD=.54;            // écart-type des notes Sofascore (étude 2025)
+const RATING_SHRINK_N=20;       // prudence : avec n actions, on garde n/(n+20) de la valeur mesurée
+const RATING_ASSIST_SHARE=.4;   // part du but attribuée au passeur
 const RATING_ACTIONS={passesOk:.025, passesLost:-.035, interceptions:.035, duelsWon:.02, duelsLost:-.02, distanceKm:.25};
-const softCap=(v,c)=>c*Math.tanh(v/c);
-/* Poids d'un but selon l'écart AVANT le but, vu de l'équipe qui en profite */
-const goalImpactMult=d=> d<=-3? .6 : d===-2? .85 : d===-1? 1.3 : d===0? 1.4 : d===1? 1 : d===2? .8 : .6;
-function goalImpactPoints(fiveId){
-  return cached('gimpact:'+fiveId,()=>{
-    const gs=fiveGoalsWithScore(fiveId), last=Math.max(1,...gs.map(g=>g.minute||0)), v={};
-    const add=(id,x)=>{ if(id) v[id]=(v[id]||0)+x; };
-    gs.forEach(g=>{ if(!g.team) return;
-      const mine= g.team==='A'? g.before.a : g.before.b, theirs= g.team==='A'? g.before.b : g.before.a, d=mine-theirs;
-      let m=goalImpactMult(d); if(Math.abs(d)<=1 && (g.minute||0)>=.8*last) m*=1.2;
-      if(g.isOwnGoal) add(g.scorerId,-.4*m); else { add(g.scorerId,.45*m); add(g.assisterId,.3*m); } });
-    return v;
-  });
-}
 function aiStatsForFive(fiveId){ return (STATE.aiStats||{})[fiveId] || null; }
 function aiPlayerStats(fiveId,playerId){
   const s=aiStatsForFive(fiveId);
   return s? (s.players||[]).find(p=>p.playerId===playerId) || null : null;
 }
-const RATING_GOAL=.45;          // valeur d'un but : sert aussi à convertir la valeur des actions en points
-const RATING_SHRINK_N=20;       // prudence : avec n actions, on garde n/(n+20) de la valeur mesurée
-function matchRatings(fiveId){
-  return cached('ratings:'+fiveId,()=>{
-    const five=getFive(fiveId);
-    if(!five || isFutureFive(five) || !goalsForFive(fiveId).length || !aiStatsForFive(fiveId)) return null;
-    const sc=fiveScore(fiveId);
+function ratedFive(fiveId){ const f=getFive(fiveId); return !!(f && !isFutureFive(f) && goalsForFive(fiveId).length && aiStatsForFive(fiveId)); }
+function fiveLengthMin(fiveId){
+  const ai=aiStatsForFive(fiveId), last=Math.max(0,...goalsForFive(fiveId).map(g=>g.minute||0));
+  return Math.max(last+1, ai&&ai.analysedMinutes||0, 40);
+}
+/* Rythme de buts mesuré : buts par minute et par équipe, sur tous les fives notés */
+function goalRatePerTeamMin(){
+  return cached('grate',()=>{ let g=0,m=0; fivesSorted().filter(f=>ratedFive(f.id)).forEach(f=>{ g+=goalsForFive(f.id).length; m+=2*fiveLengthMin(f.id); });
+    return m? g/m : .1; });
+}
+function poissonPmf(mu,n){ const out=[Math.exp(-mu)]; for(let k=1;k<=n;k++) out.push(out[k-1]*mu/k); return out; }
+/* Probabilité de gagner (victoire 1, nul 0,5) avec d buts d'avance et r minutes à jouer */
+function winShare(d,r){
+  if(r<=0) return d>0? 1 : d<0? 0 : .5;
+  const mu=goalRatePerTeamMin()*r, N=Math.ceil(mu+8*Math.sqrt(mu)+10), p=poissonPmf(mu,N);
+  let win=0, draw=0;
+  for(let x=0;x<=N;x++) for(let y=0;y<=N;y++){ const f=d+x-y, q=p[x]*p[y]; if(f>0) win+=q; else if(f===0) draw+=q; }
+  return win+.5*draw;
+}
+/* Valeur de chaque but (part de victoire ajoutée) et crédit par joueur */
+function goalWinValues(fiveId){
+  return cached('gwv:'+fiveId,()=>{
+    const R=fiveLengthMin(fiveId), v={}, per=[];
+    const add=(id,x)=>{ if(id) v[id]=(v[id]||0)+x; };
+    fiveGoalsWithScore(fiveId).forEach(g=>{ if(!g.team) return;
+      const mine= g.team==='A'? g.before.a : g.before.b, theirs= g.team==='A'? g.before.b : g.before.a, r=Math.max(0,R-(g.minute||0));
+      const w=winShare(mine-theirs+1,r)-winShare(mine-theirs,r); per.push(w);
+      if(g.isOwnGoal) add(g.scorerId,-w);
+      else if(g.assisterId){ add(g.scorerId,(1-RATING_ASSIST_SHARE)*w); add(g.assisterId,RATING_ASSIST_SHARE*w); }
+      else add(g.scorerId,w); });
+    const mean=per.length? per.reduce((a,b)=>a+b,0)/per.length : 0;
+    return {byPlayer:v, meanGoal:mean};
+  });
+}
+/* Total de chaque joueur, en part de victoire (avant étalonnage) */
+function matchRawContrib(fiveId){
+  return cached('rawc:'+fiveId,()=>{
+    if(!ratedFive(fiveId)) return null;
+    const sc=fiveScore(fiveId), gv=goalWinValues(fiveId), G=gv.meanGoal||.05;
     const parts=participationsForFive(fiveId).filter(p=>p.teamId==='A'||p.teamId==='B');
     const ai=aiStatsForFive(fiveId), L=ai.analysedMinutes||60, seen=Math.max(.3,(ai.ballSeenPct||100)/100);
     const S=id=>aiPlayerStats(fiveId,id);
     const hasVA=parts.some(p=>S(p.playerId)&&S(p.playerId).actionValue);
-    const act={}, cover={};
+    const act={}, cover={}, err={};
     if(hasVA){
-      // valeur des actions (en buts d'écart attendus), joueurs de champ seulement
       const va={};
       parts.forEach(p=>{ const s=S(p.playerId); if(!s||!s.actionValue||s.goalkeeper) return;
         const n=s.actionValue.actions||0;
         va[p.playerId]=s.actionValue.value_added*(L/Math.max(s.minutes||0,20))*(n/(n+RATING_SHRINK_N))/seen; });
       const ids=Object.keys(va), mu=ids.length? ids.reduce((a,id)=>a+va[id],0)/ids.length : 0;
-      if(ids.length>=4) ids.forEach(id=>{ act[id]=RATING_GOAL*(va[id]-mu); });
-      // repli : par équipe, taux « entre le ballon et son but » sur les buts encaissés, comparé aux coéquipiers
+      if(ids.length>=4) ids.forEach(id=>{ act[id]=G*(va[id]-mu); });
       ['A','B'].forEach(t=>{
         const conceded= t==='A'? sc.b : sc.a;
         const ps=parts.filter(p=>p.teamId===t).map(p=>({id:p.playerId,s:S(p.playerId)}))
           .filter(x=>x.s&&x.s.cover&&x.s.cover.conceded>0&&!x.s.goalkeeper);
         if(ps.length<2) return;
         const rate=x=>x.s.cover.behind/x.s.cover.conceded, m=ps.reduce((a,x)=>a+rate(x),0)/ps.length;
-        ps.forEach(x=>{ cover[x.id]=.5*RATING_GOAL*conceded*(rate(x)-m)/ps.length; });
+        ps.forEach(x=>{ cover[x.id]=.5*G*conceded*(rate(x)-m)/ps.length; });
       });
+      parts.forEach(p=>{ const s=S(p.playerId); const e=s&&s.actionValue&&s.actionValue.errors_to_goal||0; if(e) err[p.playerId]=-.5*G*e; });
     } else {
-      // anciens fichiers : valeur fixe par action, ramenée au match entier, par rapport à la moyenne du match
       const x={};
       parts.forEach(p=>{ const s=S(p.playerId); if(!s) return;
         const f=L/Math.max(s.minutes||0,20); x[p.playerId]={};
         Object.keys(RATING_ACTIONS).forEach(k=>{ x[p.playerId][k]=(s[k]||0)*f; }); });
       const ids=Object.keys(x), mu={};
       Object.keys(RATING_ACTIONS).forEach(k=>{ mu[k]=ids.length? ids.reduce((a,id)=>a+x[id][k],0)/ids.length : 0; });
-      if(ids.length>=4) ids.forEach(id=>{ act[id]=Object.entries(RATING_ACTIONS).reduce((a,[k,w])=>a+w*(x[id][k]-mu[k]),0); });
+      // en points (ancienne échelle : 1 but = 0,45) -> même unité que le reste
+      if(ids.length>=4) ids.forEach(id=>{ act[id]=G/.45*Object.entries(RATING_ACTIONS).reduce((a,[k,w])=>a+w*(x[id][k]-mu[k]),0); });
     }
     const out={};
-    parts.forEach(p=>{
-      const mine= p.teamId==='A'? sc.a : sc.b, theirs= p.teamId==='A'? sc.b : sc.a, gd=mine-theirs;
-      const result=0;   // la note juge le joueur, pas le résultat de son équipe
-      const ga=goalImpactPoints(fiveId)[p.playerId]||0;
-      const aiPart=softCap((act[p.playerId]||0)+(cover[p.playerId]||0),1.5);
-      const s=S(p.playerId);
-      const gk= s&&s.goalkeeper? .3-.05*theirs : 0;
-      const r=Math.max(3,Math.min(10,RATING_BASE+result+ga+aiPart+gk));
-      out[p.playerId]={rating:Math.round(r*10)/10, teamId:p.teamId,
-        parts:{base:RATING_BASE,result,ga,ai:aiPart,actions:act[p.playerId]||0,cover:cover[p.playerId]||0,gk}, hasAi:!!s};
+    parts.forEach(p=>{ const id=p.playerId;
+      out[id]={teamId:p.teamId, goals:gv.byPlayer[id]||0, actions:act[id]||0, cover:cover[id]||0, errors:err[id]||0, hasAi:!!S(id),
+        gk:!!(S(id)&&S(id).goalkeeper), conceded:p.teamId==='A'? sc.b : sc.a}; });
+    return out;
+  });
+}
+/* Étalonnage : K tel que l'écart-type de toutes nos notes = celui de Sofascore */
+function ratingScale(){
+  return cached('rscale',()=>{
+    const v=[]; fivesSorted().forEach(f=>{ const r=matchRawContrib(f.id); if(r) Object.values(r).forEach(x=>v.push(x.goals+x.actions+x.cover+x.errors)); });
+    if(v.length<6) return 10;
+    const m=v.reduce((a,b)=>a+b,0)/v.length, sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)*(b-m),0)/v.length);
+    return sd>1e-6? RATING_SD/sd : 10;
+  });
+}
+function matchRatings(fiveId){
+  return cached('ratings:'+fiveId,()=>{
+    const raw=matchRawContrib(fiveId); if(!raw) return null;
+    const K=ratingScale(), out={};
+    Object.entries(raw).forEach(([id,x])=>{
+      const gk= x.gk? .3-.05*x.conceded : 0;
+      const parts={base:RATING_BASE, result:0, ga:K*x.goals, actions:K*x.actions, cover:K*x.cover, errors:K*x.errors, gk};
+      parts.ai=parts.actions+parts.cover+parts.errors;
+      const r=Math.max(3,Math.min(10,RATING_BASE+parts.ga+parts.ai+gk));
+      out[id]={rating:Math.round(r*10)/10, teamId:x.teamId, parts, hasAi:x.hasAi};
     });
     return out;
   });

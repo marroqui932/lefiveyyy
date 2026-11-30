@@ -126,8 +126,10 @@ function openPlayerMatchSheet(fiveId,playerId){
   } else body+=`<div class="notice" style="margin-top:10px;">${ic('info')}<div>Pas de stats vidéo pour ce five, donc pas de note ni d'homme du match.</div></div>`;
   if(rr){
     const pp=rr.parts;
-    body+=grp('Calcul de la note', row('Départ',fmtDec(pp.base,1))+(pp.result? row('Résultat',sign(pp.result)):'')+row('Buts et passes D',sign(pp.ga))
-      +(rr.hasAi? (pp.cover? row('Actions (valeur mesurée, par rapport au match)',sign(pp.actions))+row('Repli sur les buts encaissés',sign(pp.cover)) : row('Actions (vidéo, par rapport au match)',sign(pp.ai))):'')+(pp.gk? row('Gardien',sign(pp.gk)):'')+row('Note',ratingPill(rr.rating)));
+    body+=grp('Calcul de la note', row('Départ',fmtDec(pp.base,1))+row('Buts et passes D (valeur pour la victoire)',sign(pp.ga))
+      +(rr.hasAi? row('Actions (valeur mesurée, par rapport au match)',sign(pp.actions))
+        +(pp.cover? row('Repli sur les buts encaissés',sign(pp.cover)):'')+(pp.errors? row('Erreurs menant à un but',sign(pp.errors)):''):'')
+      +(pp.gk? row('Gardien',sign(pp.gk)):'')+row('Note',ratingPill(rr.rating)));
   }
   if(ai) body+=`<div class="ft-note">${aiReliabilityNote(aiF)}</div>`;
   openModal(`<h2>${fiveTitle(fiveId)} · fiche du match<button class="modal-close" onclick="closeModal()" aria-label="Fermer">${ic('x')}</button></h2>
@@ -141,12 +143,12 @@ function openPlayerMatchSheet(fiveId,playerId){
 function openRatingInfo(){
   openModal(`<h2>La note du match<button class="modal-close" onclick="closeModal()" aria-label="Fermer">${ic('x')}</button></h2>
   <div class="sf-sheet-body" style="line-height:1.55">
-  <p>Inspirée de la note Sofascore : chaque joueur part de <b>6,5</b> et chaque action la fait monter ou descendre, entre 3,0 et 10,0.</p>
-  <ul><li><b>Buts</b> +0,45, <b>passes décisives</b> +0,30, <b>contre son camp</b> -0,40, selon ce que le but change au match : donner l'avantage x1,4, égaliser x1,3, mener de 2 x1,0, revenir à -1 x0,85, mener de 3 x0,8, but quand l'écart est déjà large x0,6. Encore x1,2 si le match est serré dans les dernières minutes.</li>
-  <li><b>Pas de bonus pour la victoire</b> : la note juge ce que le joueur a fait, pas le résultat de son équipe.</li>
-  <li><b>Actions vidéo</b> (quand le five a été analysé) : chaque conduite de balle, passe, perte et récupération vaut <b>ce qu'elle change aux chances de marquer et d'encaisser</b> dans les secondes qui suivent, selon l'endroit du terrain. Ces valeurs sont <b>mesurées sur nos propres matchs</b>, rien n'est choisi à la main : perdre le ballon devant son but coûte beaucoup plus que dans le camp adverse, une passe qui fait avancer le jeu rapporte plus qu'une passe en retrait. Les récupérations sont ajustées à la possession adverse, et une valeur mesurée sur peu d'actions est rapprochée de la moyenne par prudence. Tout est comparé aux autres joueurs du même match.</li>
-  <li><b>Repli</b> : sur les buts encaissés, être entre le ballon et son but 2 secondes avant le tir, comparé à ses coéquipiers.</li>
-  <li><b>Gardien</b> : +0,3, puis -0,05 par but encaissé</li></ul>
+  <p>Construite sur le modèle de la note <b>Sofascore</b> (dont la formule exacte n'est pas publique) et adaptée au five : chaque joueur part de <b>6,5</b>, chaque action la fait monter ou descendre, entre 3,0 et 10,0. Le résultat de l'équipe ne compte pas.</p>
+  <ul><li><b>Buts</b> : un but vaut ce qu'il ajoute aux chances de gagner, calculées à partir du rythme de buts mesuré sur nos fives, du score et des minutes restantes. Égaliser à la fin d'un match serré vaut énormément, marquer le 12e but à 11-5 presque rien. <b>Passe décisive</b> : 40 % de la valeur du but. <b>Contre son camp</b> : la valeur offerte à l'adversaire, en négatif.</li>
+  <li><b>Actions vidéo</b> : chaque conduite de balle, passe, perte et récupération vaut <b>ce qu'elle change aux chances de marquer et d'encaisser</b>, selon l'endroit du terrain. Comme chez Sofascore, une passe qui fait avancer le jeu vaut plus qu'une passe en retrait. Ces valeurs sont <b>mesurées sur nos propres matchs</b>. Les récupérations sont ajustées à la possession adverse, et une valeur mesurée sur peu d'actions est rapprochée de la moyenne par prudence.</li>
+  <li><b>Repli</b> : sur les buts encaissés, être entre le ballon et son but 2 secondes avant le tir. <b>Erreur menant à un but</b> (comme chez Sofascore) : perdre le ballon et encaisser dans les 8 secondes.</li>
+  <li><b>Gardien</b> : +0,3, puis -0,05 par but encaissé.</li>
+  <li><b>Étalonnage</b> : tout est converti sur la même échelle que Sofascore, pour que nos notes aient le même écart moyen à la moyenne que les leurs (0,54).</li></ul>
   <p>Couleurs : ${[3,6,6.5,7,8,9].map(v=>ratingPill(v)).join(' ')} · <b>Homme du match</b> = meilleure note (tous les ex-aequo).</p>
   <p>Seuls les fives analysés en vidéo ont une note : avec juste les buts et passes décisives, elle ne voudrait pas dire grand-chose.</p></div>`);
 }
