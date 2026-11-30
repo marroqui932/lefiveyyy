@@ -127,7 +127,7 @@ function openPlayerMatchSheet(fiveId,playerId){
   if(rr){
     const pp=rr.parts;
     body+=grp('Calcul de la note', row('Départ',fmtDec(pp.base,1))+row('Résultat',sign(pp.result))+row('Buts et passes D',sign(pp.ga))
-      +(rr.hasAi? row('Jeu (stats vidéo, comparé aux autres)',sign(pp.ai)):'')+(pp.gk? row('Gardien',sign(pp.gk)):'')+row('Note',ratingPill(rr.rating)));
+      +(rr.hasAi? row('Actions (vidéo, par rapport au match)',sign(pp.ai)):'')+(pp.gk? row('Gardien',sign(pp.gk)):'')+row('Note',ratingPill(rr.rating)));
   }
   if(ai) body+=`<div class="ft-note">${aiReliabilityNote(aiF)}</div>`;
   openModal(`<h2>${fiveTitle(fiveId)} · fiche du match<button class="modal-close" onclick="closeModal()" aria-label="Fermer">${ic('x')}</button></h2>
@@ -142,10 +142,10 @@ function openRatingInfo(){
   openModal(`<h2>La note du match<button class="modal-close" onclick="closeModal()" aria-label="Fermer">${ic('x')}</button></h2>
   <div class="sf-sheet-body" style="line-height:1.55">
   <p>Inspirée de la note Sofascore : chaque joueur part de <b>6,5</b> et chaque action la fait monter ou descendre, entre 3,0 et 10,0.</p>
-  <ul><li><b>Buts</b> +0,45 chacun, <b>passes décisives</b> +0,30 (au plus +2,4 au total), <b>contre son camp</b> -0,40</li>
-  <li><b>Résultat</b> : victoire +0,25, défaite -0,25</li>
-  <li><b>Stats vidéo</b> (quand le five a été analysé) : comparaison avec les autres joueurs du même match, ramenée à 60 min jouées :
-   touches, passes réussies, précision, récupérations, duels, distance. Entre -1,2 et +1,2.</li>
+  <ul><li><b>Buts</b> +0,45 chacun, <b>passes décisives</b> +0,30 : chaque but compte, mais un peu moins à chaque fois (le 6e rapporte moins que le 1er). <b>Contre son camp</b> -0,40</li>
+  <li><b>Résultat</b> : selon l'écart, de ±0,13 (1 but d'écart) à ±0,40 au plus</li>
+  <li><b>Actions vidéo</b> (quand le five a été analysé), comptées par rapport à la moyenne des joueurs du même match :
+   passe réussie +0,025, passe perdue -0,035, récupération +0,035, duel gagné +0,02, duel perdu -0,02, +0,25 par km. Un joueur qui tente beaucoup mais perd souvent le ballon n'est donc pas avantagé.</li>
   <li><b>Gardien</b> : +0,3, puis -0,05 par but encaissé</li></ul>
   <p>Couleurs : ${[3,6,6.5,7,8,9].map(v=>ratingPill(v)).join(' ')} · <b>Homme du match</b> = meilleure note (tous les ex-aequo).</p>
   <p>Seuls les fives analysés en vidéo ont une note : avec juste les buts et passes décisives, elle ne voudrait pas dire grand-chose.</p></div>`);
