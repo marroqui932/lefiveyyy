@@ -165,3 +165,12 @@
 .sf-net-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
 .sf-net-bar i{display:block;height:100%;background:var(--accent,#3ddc84)}
 .sf-net-row b{text-align:right;font-variant-numeric:tabular-nums}
+
+/* stats avancées (profil) */
+.sf-adv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.sf-adv{background:var(--card,#111c2e);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.sf-adv b{font-size:22px;line-height:1.1}
+.sf-adv span{font-size:13px;opacity:.85}
+.sf-adv small{font-size:11px;opacity:.55}
+.sf-adv em{font-style:normal;font-size:12px;margin-top:4px;opacity:.7}
+.sf-adv em.top{color:var(--accent,#3ddc84);opacity:1;font-weight:600}

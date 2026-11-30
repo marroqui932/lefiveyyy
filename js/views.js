@@ -606,9 +606,46 @@ const LEAGUE_COLS=[
   {k:'avgRating', l:'Note', t:'Note moyenne sur 10 (façon Sofascore)', f:v=>ratingPill(v,'avg',2)},
   {k:'motm',    l:'HdM',    t:'Homme du match'}
 ];
-let leagueSort='ga', leagueRev=false;
+let leagueSort='ga', leagueRev=false, rankTab='general', advSort='touches', advRev=false;
 function setLeagueSort(k){ if(leagueSort===k) leagueRev=!leagueRev; else { leagueSort=k; leagueRev=false; } render(); }
+function setAdvSort(k){ if(advSort===k) advRev=!advRev; else { advSort=k; advRev=false; } render(); }
+function rankTabsHTML(){
+  return `<div class="tabs">
+    <div class="tab ${rankTab==='general'?'active':''}" onclick="rankTab='general';render();">${ic('trophy')}Général</div>
+    <div class="tab ${rankTab==='adv'?'active':''}" onclick="rankTab='adv';render();">${ic('chart')}Stats avancées</div></div>`;
+}
+/* Classement des stats avancées : moyennes par five analysé en vidéo */
+function viewRankingsAdvanced(){
+  const cols=ADV_STATS.map(c=>({k:c.k, l:c.l.replace('Ballons perdus dans son camp','Pertes dans son camp'), d:c.d, u:c.u||'', low:!!c.low, t:c.t||c.l}));
+  const col=cols.find(c=>c.k===advSort)||cols[0];
+  const rows=STATE.players.map(p=>({player:p, a:playerAiAggregate(p.id)})).filter(r=>r.a.n);
+  const val=r=>{ const v=r.a[col.k]; return v===null||v===undefined||(!r.a.n2&&['prog','gainPass','gainCarry','possMin','highRec','dangLoss'].includes(col.k))? null : v; };
+  const better=(x,y)=> col.low? x-y : y-x;
+  rows.sort((a,b)=>{ const x=val(a), y=val(b); if(x!==y){ if(x===null) return 1; if(y===null) return -1; return better(x,y); } return a.player.name.localeCompare(b.player.name,'fr'); });
+  let rank=0, prev;
+  rows.forEach((r,i)=>{ const v=val(r)===null? null : Math.round(val(r)*100)/100; if(i===0||v!==prev){ rank=i+1; prev=v; } r.rank=rank; });
+  if(advRev){ const known=rows.filter(r=>val(r)!==null).reverse(); rows.splice(0, rows.length, ...known, ...rows.filter(r=>val(r)===null)); }
+  const asc=col.low!==advRev;
+  const medal=r=> r===1?'g':r===2?'s':r===3?'b':'';
+  const cell=(r,c)=>{ const v=r.a[c.k]; const none=v==null||(!r.a.n2&&['prog','gainPass','gainCarry','possMin','highRec','dangLoss'].includes(c.k)); return none? '–' : fmtDec(v,c.d)+c.u; };
+  return `
+  ${pageHeader('Classement','Stats avancées : moyennes par five analysé en vidéo · clique sur une colonne pour trier, reclique pour inverser')}
+  ${rankTabsHTML()}
+  <div class="league-wrap">
+    <table class="league">
+      <thead><tr><th class="l-rank">#</th><th class="l-player">Joueur</th><th title="Fives analysés en vidéo">Fives</th>
+        ${cols.map(c=>`<th class="${c.k===col.k?'sorted':''}" title="${c.t}" onclick="setAdvSort('${c.k}')">${c.l}${c.k===col.k? `<i>${asc?'▲':'▼'}</i>` : ''}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(r=>`<tr class="${r.rank===1?'top':''}" onclick="navigate('player/${r.player.id}')">
+        <td class="l-rank"><span class="rank-medal ${medal(r.rank)}">${r.rank}</span></td>
+        <td class="l-player"><div class="l-who">${avatarHTML(r.player,32)}<span>${esc(r.player.name)}</span></div></td>
+        <td>${r.a.n}</td>
+        ${cols.map(c=>`<td class="${c.k===col.k?'sorted':''}">${cell(r,c)}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>
+  </div>
+  <div class="hint">Moyennes calculées sur les fives analysés en vidéo seulement. Passes progressives : passes qui font gagner 5 m ou plus vers le but adverse. Récupérations hautes : dans le tiers adverse. Pertes dans son camp : ballons perdus dans son propre tiers (moins = mieux). Sur un ou deux fives, ces moyennes bougent encore beaucoup.</div>`;
+}
 function viewRankings(){
+  if(rankTab==='adv') return viewRankingsAdvanced();
   const col=LEAGUE_COLS.find(c=>c.k===leagueSort)||LEAGUE_COLS[7];
   const rows=STATE.players.filter(p=>playerFullStats(p.id).matches>0).map(p=>{
     const fs=playerFullStats(p.id), fm=playerForm(p.id);
@@ -626,6 +663,7 @@ function viewRankings(){
   const medal=r=> r===1?'g':r===2?'s':r===3?'b':'';
   return `
   ${pageHeader('Classement','Clique sur une colonne pour trier, reclique pour inverser · les ex-aequo ont le même rang')}
+  ${rankTabsHTML()}
   <div class="league-wrap">
     <table class="league">
       <thead><tr><th class="l-rank">#</th><th class="l-player">Joueur</th>

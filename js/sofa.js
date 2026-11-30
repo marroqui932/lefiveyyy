@@ -190,7 +190,7 @@ function fiveStatsTabHTML(fiveId){
   const cols=(ai? [{k:'rating',l:'Note'}] : []).concat([{k:'goals',l:'Buts'},{k:'assists',l:'Passes D'}])
     .concat(ai? [{k:'minutes',l:'Min.',d:0},{k:'touches',l:'Touches'},{k:'passesOk',l:'Passes'},{k:'acc',l:'% passes'},{k:'interceptions',l:'Récup.'},
       {k:'duelsWon',l:'Duels G'},{k:'distanceKm',l:'Km',d:2}] : [])
-    .concat(ai&&ai.players&&ai.players.some(x=>x.progressivePasses!=null)? [{k:'progressivePasses',l:'Passes prog.'},{k:'highRecoveries',l:'Récup. hautes'},{k:'dangerousLosses',l:'Pertes camp'}] : []);
+    .concat(ai&&ai.players&&ai.players.some(x=>x.progressivePasses!=null)? [{k:'progressivePasses',l:'Passes prog.'},{k:'passMetersGained',l:'m gagnés (passes)',d:0},{k:'carryMeters',l:'m gagnés (balle au pied)',d:0},{k:'highRecoveries',l:'Récup. hautes'},{k:'dangerousLosses',l:'Pertes camp'}] : []);
   const rows=parts.map(p=>{ const st=playerStatsForFive(p.playerId,fiveId), s=aiPlayerStats(fiveId,p.playerId)||{};
     const tried=(s.passesOk||0)+(s.passesLost||0);
     return {p, v:Object.assign({}, s, {rating:r[p.playerId]? r[p.playerId].rating : null, goals:st.goals, assists:st.assists, acc:tried? Math.round(100*s.passesOk/tried):null})}; });
@@ -235,7 +235,37 @@ function playerRatingsSectionHTML(playerId){
       ${aiGames.length? `      <div><b class="num">${fmtDec(aiGames.reduce((a,x)=>a+(x.a.distanceKm||0),0)/aiGames.length,2)}</b><span>Km par match analysé</span></div>`:''}</div>
     <div class="sf-prof-games">${s.games.slice().reverse().map(g=>`<button class="sf-prof-game" onclick="openPlayerMatchSheet('${g.five.id}','${playerId}')">
       <span>${fiveTitle(g.five.id)}<small>${fmtDateShort(g.five.date)}${g.hasAi? ' · vidéo':''}</small></span>${g.motm? motmBadge():''}${ratingPill(g.rating)}</button>`).join('')}</div>
-  </div>${profileHeatHTML(playerId)}`;
+  </div>${playerAdvancedStatsHTML(playerId)}${profileHeatHTML(playerId)}`;
+}
+/* Stats avancées : moyennes par five analysé, avec le rang parmi les joueurs analysés */
+const ADV_STATS=[
+  {k:'touches', l:'Ballons touchés', d:0},
+  {k:'passes', l:'Passes réussies', d:1},
+  {k:'passPct', l:'% de passes réussies', d:0, u:' %'},
+  {k:'prog', l:'Passes progressives', d:1, t:'5 m ou plus gagnés vers le but'},
+  {k:'gainPass', l:'Mètres gagnés par ses passes', d:0, u:' m'},
+  {k:'gainCarry', l:'Mètres gagnés balle au pied', d:0, u:' m'},
+  {k:'possMin', l:'Temps avec le ballon', d:1, u:' min'},
+  {k:'recov', l:'Récupérations', d:1},
+  {k:'highRec', l:'Récupérations hautes', d:1, t:'dans le tiers adverse'},
+  {k:'duelPct', l:'% de duels gagnés', d:0, u:' %'},
+  {k:'dangLoss', l:'Ballons perdus dans son camp', d:1, t:'dans son propre tiers', low:true},
+  {k:'km', l:'Distance parcourue', d:2, u:' km'}
+];
+function advancedRank(playerId,k,low){
+  const all=STATE.players.map(p=>({id:p.id, a:playerAiAggregate(p.id)})).filter(x=>x.a.n && x.a[k]!=null && (x.a.n2 || !['prog','gainPass','gainCarry','possMin','highRec','dangLoss'].includes(k)));
+  const me=all.find(x=>x.id===playerId); if(!me) return null;
+  const better=all.filter(x=> low? x.a[k]<me.a[k] : x.a[k]>me.a[k]).length;
+  return {rank:better+1, n:all.length};
+}
+function playerAdvancedStatsHTML(playerId){
+  const A=playerAiAggregate(playerId); if(!A.n) return '';
+  const tiles=ADV_STATS.filter(c=>A[c.k]!=null && (A.n2 || !['prog','gainPass','gainCarry','possMin','highRec','dangLoss'].includes(c.k))).map(c=>{
+    const r=advancedRank(playerId,c.k,c.low);
+    return `<div class="sf-adv"><b class="num">${fmtDec(A[c.k],c.d)}${c.u||''}</b><span>${c.l}</span>${c.t? `<small>${c.t}</small>`:''}
+      ${r? `<em class="${r.rank<=3?'top':''}">${r.rank}${r.rank===1?'er':'e'} sur ${r.n}</em>`:''}</div>`; }).join('');
+  return `${sectionTitle('chart','Stats avancées',`<span class="count">moyenne par five analysé en vidéo (${A.n}) · rang parmi les joueurs analysés</span>`)}
+    <div class="sf-adv-grid">${tiles}</div>`;
 }
 function profileHeatHTML(playerId){
   const A=playerAiAggregate(playerId);
@@ -366,7 +396,8 @@ function playerAiAggregate(playerId){
       duelPct:duels? 100*sum('duelsWon')/duels : 0,
       ...(()=>{ const g2=games.filter(x=>x.s.progressivePasses!=null), m=g2.length, s2=k=>g2.reduce((a,x)=>a+(x.s[k]||0),0);
         return m? {n2:m, prog:s2('progressivePasses')/m, highRec:s2('highRecoveries')/m, dangLoss:s2('dangerousLosses')/m,
-          gainM:(s2('passMetersGained')+s2('carryMeters'))/m, possMin:s2('possessionSec')/60/m} : {n2:0}; })()};
+          gainM:(s2('passMetersGained')+s2('carryMeters'))/m, gainPass:s2('passMetersGained')/m, gainCarry:s2('carryMeters')/m,
+          possMin:s2('possessionSec')/60/m} : {n2:0}; })()};
   });
 }
 function compareRatingsSectionHTML(a,b){
