@@ -114,6 +114,7 @@ let _tg={present:new Set(), constraints:[], seed:1, result:null};
 function viewTeams(){
   return `
   ${pageHeader("Générateur d'équipes","Équipes équilibrées d'après le niveau de chacun et l'historique des matchs")}
+  <div class="dr-promo"><div><b>La Draft</b><span class="page-sub">Ou laissez deux capitaines choisir leurs joueurs, tour par tour</span></div><a class="dr-go" href="#/draft"><span>Faire la draft</span></a></div>
   <div id="teamGenBody">${teamGenBodyHTML()}</div>`;
 }
 function teamGenRefresh(){

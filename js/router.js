@@ -12,7 +12,7 @@ const ROUTES=[
   {key:'records',   label:'Records',     icon:'medal'},
   {key:'duos',      label:'Duos',        icon:'link',     also:['duo']},
   {key:'compare',   label:'Comparer',    icon:'scale'},
-  {key:'teams',     label:'Équipes',     icon:'shuffle'},
+  {key:'teams',     label:'Équipes',     icon:'shuffle',  also:['draft']},
   {key:'admin',     label:'Données',     icon:'database'}
 ];
 
@@ -109,6 +109,7 @@ async function render(){
     else if(r.page==='compare') view.innerHTML=viewCompare(r.id,r.extra);
     else if(r.page==='records') view.innerHTML=viewRecords();
     else if(r.page==='teams') view.innerHTML=viewTeams();
+    else if(r.page==='draft') view.innerHTML=viewDraft();
     else if(r.page==='admin') view.innerHTML=viewAdmin();
     else view.innerHTML=viewDashboard();
   }catch(err){

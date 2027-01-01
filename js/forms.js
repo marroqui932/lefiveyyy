@@ -84,9 +84,9 @@ function openFiveForm(fiveId,preset){
   if(!isAdmin()){ toast('Connecte-toi pour modifier les données','error'); return; }
   const f=fiveId? getFive(fiveId) : null;
   const parts=fiveId? playersInFive(fiveId) : [];
-  /* preset = équipes pré-remplies (venant du générateur d'équipes) pour un nouveau Five */
-  const teamA=(!fiveId && preset)? (preset.teamA||[]) : parts.filter(p=>p.teamId==='A').map(p=>p.playerId);
-  const teamB=(!fiveId && preset)? (preset.teamB||[]) : parts.filter(p=>p.teamId==='B').map(p=>p.playerId);
+  /* preset = équipes pré-remplies (venant du générateur d'équipes ou de la draft), elles remplacent celles du Five */
+  const teamA=preset? (preset.teamA||[]) : parts.filter(p=>p.teamId==='A').map(p=>p.playerId);
+  const teamB=preset? (preset.teamB||[]) : parts.filter(p=>p.teamId==='B').map(p=>p.playerId);
   const noTeam=parts.filter(p=>!p.teamId).map(p=>p.playerId);
   const goals=fiveId? goalsForFive(fiveId) : [];
   _fiveFormAttackingEndA = f? (f.attackingEndA||'top') : 'top';

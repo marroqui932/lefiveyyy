@@ -138,7 +138,7 @@ function nextMatchCardHTML(f){
       <div><b class="num" data-u="m">–</b><span>min</span></div><div><b class="num" data-u="s">–</b><span>s</span></div>
     </div>
     ${matchMetaHTML(f)}
-    <div class="next-foot">${parts.length? `${avatarStackHTML(parts.map(p=>getPlayer(p.playerId)).filter(Boolean),28)}<span>${plural(parts.length,'inscrit')}</span>` : '<span>Équipes pas encore faites</span>'}</div>
+    <div class="next-foot">${parts.length? `${avatarStackHTML(parts.map(p=>getPlayer(p.playerId)).filter(Boolean),28)}<span>${plural(parts.length,'inscrit')}</span>` : '<span>Équipes pas encore faites</span><a class="btn btn-sm btn-primary" href="#/draft" onclick="event.stopPropagation()">Faire la draft</a>'}</div>
   </div>`;
 }
 function lastMatchCardHTML(f){
